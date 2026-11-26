@@ -1,0 +1,290 @@
+@page "/"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject AuthClient Auth
+@inject DashboardClient Dashboard
+@inject LobbyClient Lobby
+@inject LobbyRealtime Realtime
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>Inscryption — Main menu</PageTitle>
+<main class="dashboard">
+    <h1>MAIN MENU</h1>
+    @if (loading) { <p class="dashboard-message">Loading…</p> }
+    else if (error is not null && data is null)
+    {
+        <div class="dashboard-message" role="alert">@error <button @onclick="Load">Try again</button></div>
+    }
+    else if (data is not null)
+    {
+        <div class="dashboard-columns">
+            <section class="games-column" aria-labelledby="games-title">
+                <h2 id="games-title">CURRENT GAMES</h2>
+                <img class="section-line" src="images/main/line.svg" alt="" />
+                <div class="games-list scroll-region" tabindex="0" aria-labelledby="games-title">
+                    @if (data.Games.Length == 0) { <p class="empty-state">No active games</p> }
+                    @foreach (var game in data.Games)
+                    {
+                        <article class="game-card"><div>vs @game.OpponentNickname</div><small>Stage: @StageName(game.CurrentStage)</small>
+                            <button class="red-button" @onclick="() => OpenGame(game.GameId)">CONTINUE</button></article>
+                    }
+                </div>
+            </section>
+            <div class="dashboard-center">
+                <section class="dashboard-panel leaderboard list-panel" aria-labelledby="leaderboard-title">
+                    <h2 id="leaderboard-title" class="panel-title">LEADERBOARD</h2>
+                    <div class="scroll-region" tabindex="0" aria-labelledby="leaderboard-title">
+                        <table><thead><tr><th>#</th><th>Nickname</th><th>Rating</th></tr></thead>
+                            <tbody>@foreach (var entry in data.Rankings)
+                            { <tr class="@(entry.Nickname == data.Profile.Nickname ? "own-rank" : "")"><td>@entry.Rank</td><td>@entry.Nickname</td><td>@entry.Rating</td></tr> }</tbody>
+                        </table>
+                    </div>
+                </section>
+                @if (lobby is not null && !editingLobby)
+                {
+                    <section class="dashboard-panel lobby-box"><h2 class="panel-title">CURRENT LOBBY</h2>
+                        <p>Host: @lobby.HostNickname · @(lobby.HostReady ? "Ready" : "Not ready")</p>
+                        <p>Guest: @(lobby.GuestNickname ?? "Waiting for opponent") @if (lobby.GuestId is not null) { <span>· @(lobby.GuestReady ? "Ready" : "Not ready")</span> }</p>
+                        <p>@(lobby.IsClosed ? "Private" : "Public") · Draw: @TimeText(lobby.DrawSeconds) · Play: @TimeText(lobby.PlaySeconds)</p>
+                        @if (inviteLink is not null) { <label>Invitation link (valid for 10 minutes)<input class="invite-link" readonly value="@inviteLink" /></label> }
+                        <div class="lobby-actions"><button class="red-button" @onclick="ToggleReady" disabled="@busy">@(IsReady ? "NOT READY" : "READY")</button><button @onclick="LeaveLobby" disabled="@busy">LEAVE</button><button @onclick="Load" disabled="@busy">REFRESH</button></div>
+                        @if (IsHost)
+                        { <div class="lobby-actions"><button @onclick="BeginEdit" disabled="@busy">SETTINGS</button>@if (lobby.IsClosed) { <button @onclick="CreateInvite" disabled="@busy">INVITE LINK</button> } @if (lobby.GuestId is not null) { <button @onclick="KickGuest" disabled="@busy">KICK GUEST</button> }</div> }
+                    </section>
+                }
+                else if (creatingLobby || editingLobby)
+                {
+                    <form class="dashboard-panel lobby-box" @onsubmit="SaveLobby" @onsubmit:preventDefault><h2 class="panel-title">@(editingLobby ? "LOBBY SETTINGS" : "CREATE LOBBY")</h2>
+                        <label><input type="checkbox" @bind="isPrivate" /> Private lobby</label>
+                        <label>Draw (seconds) <input type="number" min="1" max="1800" @bind="drawSeconds" disabled="@drawUnlimited" /></label>
+                        <label><input type="checkbox" @bind="drawUnlimited" /> No draw time limit</label>
+                        <label>Play (seconds) <input type="number" min="1" max="1800" @bind="playSeconds" disabled="@playUnlimited" /></label>
+                        <label><input type="checkbox" @bind="playUnlimited" /> No play time limit</label>
+                        <div class="lobby-actions"><button class="red-button" type="submit" disabled="@busy">@(editingLobby ? "SAVE" : "CREATE")</button><button type="button" @onclick="CancelEdit" disabled="@busy">CANCEL</button></div>
+                    </form>
+                }
+                else { <button class="red-button create-lobby" @onclick="() => creatingLobby = true">CREATE LOBBY</button> }
+                <section class="dashboard-panel list-panel" aria-labelledby="lobbies-title">
+                    <h2 id="lobbies-title" class="panel-title">PUBLIC LOBBIES</h2>
+                    <div class="scroll-region" tabindex="0" aria-labelledby="lobbies-title">
+                        <table><thead><tr><th>Host</th><th>Rating</th><th>Draw</th><th>Play</th><th></th></tr></thead><tbody>
+                            @foreach (var lobby in data.Lobbies)
+                            { <tr><td>@lobby.HostNickname</td><td>@lobby.HostRating</td><td>@TimeText(lobby.DrawSeconds)</td><td>@TimeText(lobby.PlaySeconds)</td><td><button class="red-button join" disabled="@(busy || this.lobby is not null)" @onclick="() => JoinLobby(lobby.HostId)">JOIN</button></td></tr> }
+                        </tbody></table>
+                        @if (data.Lobbies.Length == 0) { <p class="empty-state">No public lobbies</p> }
+                    </div>
+                </section>
+            </div>
+            <aside class="dashboard-right">
+                <section class="dashboard-panel" aria-labelledby="profile-title">
+                    <h2 id="profile-title" class="panel-title">@data.Profile.Nickname</h2>
+                    <table class="profile-ratings" aria-label="Player ratings">
+                        <tbody>
+                            <tr><th scope="row">Rating</th><td>@data.Profile.Rating</td></tr>
+                            <tr><th scope="row">Max Rating</th><td>@data.Profile.MaxRating</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="profile-actions">
+                        <button class="red-button" @onclick="OpenCollection">COLLECTION</button>
+                    </div>
+                </section>
+                <button class="red-button rewards" @onclick="() => showRewards = true">REWARDS</button>
+                <button class="logout-button" @onclick="Logout" disabled="@busy">LOGOUT</button>
+            </aside>
+        </div>
+        @if (error is not null) { <p class="dashboard-error" role="alert">@error</p> }
+    }
+    @if (showCollection)
+    {
+        <div class="modal-backdrop" @onclick="CloseCollection"><section class="collection-modal" role="dialog" aria-modal="true" aria-labelledby="collection-title" @onclick:stopPropagation>
+            <header><h2 id="collection-title">COLLECTION</h2><button @onclick="CloseCollection" aria-label="Close collection">×</button></header>
+            @if (collectionLoading) { <p>Loading…</p> }
+            else if (collection is null) { <p>Could not load collection.</p> }
+            else if (collection.Length == 0) { <p>Your collection is empty.</p> }
+            else
+            {
+                <div class="collection-list">
+                    @foreach (var group in collection.GroupBy(c => c.InstanceId))
+                    {
+                        var card = group.First();
+                        var abilities = group.Select(c => c.Ability).OfType<string>().ToArray();
+                        var display = new GameCardDto(card.InstanceId, card.Name, card.Damage, card.Hp, card.Cost, card.CostType, abilities, card.ArtPath);
+                        <article @key="card.InstanceId" class="catalog-card"><Card CardData="display" /></article>
+                    }
+                </div>
+            }
+        </section></div>
+    }
+    @if (showRewards)
+    {
+        <RewardsDialog Close="() => showRewards = false" Claimed="() => collection = null" />
+    }
+</main>
+
+@code {
+    private DashboardDto? data;
+    private LobbyStateDto? lobby;
+    private CollectionCardDto[]? collection;
+    [SupplyParameterFromQuery(Name = "rewards")] public bool RewardsRequested { get; set; }
+    private bool showRewards;
+    private bool loading = true, busy, showCollection, collectionLoading, creatingLobby, editingLobby, isPrivate, drawUnlimited, playUnlimited;
+    private bool disposed;
+    private readonly SemaphoreSlim refreshLock = new(1, 1);
+    private int drawSeconds = 60, playSeconds = 60;
+    private string? error;
+    private string? inviteLink;
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        if (data is null) return;
+        showRewards = RewardsRequested;
+        var invite = InvitationLink.Read(Navigation.Uri);
+        if (invite is not null)
+        {
+            Navigation.NavigateTo("/", replace: true);
+            if (lobby is null) await RunLobbyAction(() => Lobby.JoinInvitedAsync(invite));
+            else error = "Leave your current lobby before joining an invitation.";
+        }
+        Realtime.Changed += OnLobbyChanged;
+        Realtime.ReadyChanged += OnLobbyReadyChanged;
+        Realtime.GameStarted += OnGameStarted;
+        Realtime.SessionReplaced += OnSessionReplaced;
+        Realtime.Reconnected += OnLobbyChanged;
+        try { await Realtime.StartAsync(); }
+        catch (Exception) { error = "Live updates are unavailable. Use Refresh."; }
+    }
+    private async Task Load()
+    {
+        loading = data is null; error = null;
+        try
+        {
+            if (!await Auth.RestoreAsync())
+            {
+                var invite = InvitationLink.Read(Navigation.Uri);
+                Navigation.NavigateTo(invite is null ? "/auth" : $"/auth#invite={invite}");
+                return;
+            }
+            await RefreshLobbyAsync(includeDashboard: true);
+        }
+        catch (HttpRequestException) { error = "Unable to load the main menu. Please try again."; }
+        finally { loading = false; }
+    }
+    private async Task OpenCollection()
+    {
+        showCollection = true; collectionLoading = true;
+        try { collection = await Dashboard.GetCollectionAsync(); if (collection is null) Navigation.NavigateTo("/auth"); }
+        catch (HttpRequestException) { collection = null; }
+        finally { collectionLoading = false; }
+    }
+    private void CloseCollection() => showCollection = false;
+    private void OpenGame(int id) => Navigation.NavigateTo($"/game/{id}");
+    private async Task SaveLobby() => await RunLobbyAction(async () =>
+    {
+        if (editingLobby && lobby is not null) await Lobby.UpdateSettingsAsync(lobby.HostId, isPrivate, drawUnlimited ? null : drawSeconds, playUnlimited ? null : playSeconds);
+        else await Lobby.CreateAsync(isPrivate, drawUnlimited ? null : drawSeconds, playUnlimited ? null : playSeconds);
+        inviteLink = null; creatingLobby = false; editingLobby = false;
+    });
+    private void BeginEdit()
+    {
+        if (lobby is null) return;
+        isPrivate = lobby.IsClosed; drawUnlimited = lobby.DrawSeconds is null; playUnlimited = lobby.PlaySeconds is null;
+        drawSeconds = lobby.DrawSeconds ?? 60; playSeconds = lobby.PlaySeconds ?? 60; editingLobby = true;
+    }
+    private void CancelEdit() { creatingLobby = false; editingLobby = false; }
+    private async Task CreateInvite() => await RunLobbyAction(async () => { var token = await Lobby.InviteAsync(); inviteLink = $"{Navigation.BaseUri}#invite={token}"; });
+    private async Task KickGuest() { if (lobby is not null) await RunLobbyAction(() => Lobby.KickAsync(lobby.HostId)); }
+    private async Task JoinLobby(int hostId) => await RunLobbyAction(() => Lobby.JoinAsync(hostId));
+    private async Task LeaveLobby() { if (lobby is not null) await RunLobbyAction(async () => { await Lobby.LeaveAsync(lobby.HostId); inviteLink = null; }); }
+    private bool IsReady => lobby is not null && data is not null && (lobby.HostNickname == data.Profile.Nickname ? lobby.HostReady : lobby.GuestReady);
+    private bool IsHost => lobby is not null && data is not null && lobby.HostNickname == data.Profile.Nickname;
+    private async Task ToggleReady()
+    {
+        if (lobby is not { } currentLobby) return;
+        await RunLobbyAction(async () =>
+        {
+            var gameId = await Lobby.SetReadyAsync(currentLobby.HostId, !IsReady);
+            if (gameId is not null) Navigation.NavigateTo($"/game/{gameId}");
+            else await RefreshLobbyAsync(includeDashboard: false);
+        }, reload: false);
+    }
+
+    private Task OnLobbyChanged() => OnLobbyUpdate(includeDashboard: true);
+    private Task OnLobbyReadyChanged() => OnLobbyUpdate(includeDashboard: false);
+
+    private async Task OnLobbyUpdate(bool includeDashboard)
+    {
+        try { await RefreshLobbyAsync(includeDashboard); }
+        catch (HttpRequestException) { await InvokeAsync(() => { if (!disposed) { error = "Live update failed. Use Refresh."; StateHasChanged(); } }); }
+    }
+
+    private async Task RefreshLobbyAsync(bool includeDashboard)
+    {
+        if (disposed) return;
+        await refreshLock.WaitAsync();
+        try
+        {
+            if (disposed) return;
+            var updated = includeDashboard ? await Dashboard.GetAsync() : data;
+            if (updated is null)
+            {
+                await InvokeAsync(() => { if (!disposed) Navigation.NavigateTo("/auth"); });
+                return;
+            }
+            var current = await Lobby.GetAsync();
+            await InvokeAsync(() =>
+            {
+                if (disposed) return;
+                if (includeDashboard) data = updated;
+                lobby = current;
+                if (current is null) editingLobby = false;
+                if (current is not { IsClosed: true }) inviteLink = null;
+                StateHasChanged();
+            });
+        }
+        finally { refreshLock.Release(); }
+    }
+    private Task OnGameStarted(int gameId) => InvokeAsync(() => Navigation.NavigateTo($"/game/{gameId}"));
+    private Task OnSessionReplaced() => InvokeAsync(() => { error = "This session was opened elsewhere. Live updates have stopped in this tab."; StateHasChanged(); });
+    public void Dispose()
+    {
+        disposed = true;
+        Realtime.Changed -= OnLobbyChanged;
+        Realtime.ReadyChanged -= OnLobbyReadyChanged;
+        Realtime.GameStarted -= OnGameStarted;
+        Realtime.SessionReplaced -= OnSessionReplaced;
+        Realtime.Reconnected -= OnLobbyChanged;
+    }
+    private async Task RunLobbyAction(Func<Task> action, bool reload = true)
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try { await action(); if (reload) await Load(); }
+        catch (InvalidOperationException ex) { error = LobbyError(ex.Message); }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized) { Navigation.NavigateTo("/auth"); }
+        catch (HttpRequestException) { error = "Unable to update the lobby. Please try again."; }
+        finally { busy = false; }
+    }
+    private static string LobbyError(string code) => code switch
+    {
+        "USER_ALREADY_IN_LOBBY" => "You are already in a lobby. Refresh to see it.",
+        "LOBBY_FULL" or "LOBBY_NOT_FOUND" => "That lobby is no longer available.",
+        "CANNOT_JOIN_OWN_LOBBY" => "You cannot join your own lobby.",
+        "INVALID_TIMEOUT" => "Timers must be between 1 and 1800 seconds.",
+        "PRIVATE_LOBBY" => "This lobby is private.",
+        "INVALID_INVITATION" => "This invitation is invalid or expired.",
+        "NOT_PRIVATE_HOST" => "Only the host of a private lobby can create an invitation.",
+        "NOT_LOBBY_HOST" => "Only the host can change this lobby.",
+        "NO_GUEST" => "There is no guest in this lobby.",
+        "NOT_ENOUGH_CARDS" => "Both players need at least four cards to start.",
+        _ => "The lobby could not be updated."
+    };
+    private async Task Logout()
+    {
+        busy = true; error = null;
+        try { await Auth.SignOutAsync(); await Realtime.DisposeAsync(); Navigation.NavigateTo("/auth"); }
+        catch (HttpRequestException) { error = "Unable to sign out. Please try again."; }
+        finally { busy = false; }
+    }
+    private static string TimeText(int? seconds) => seconds is null ? "∞" : $"{seconds}s";
+    private static string StageName(int stage) => stage switch { 0 or 1 => "Draw", 2 or 3 => "Play cards", 4 => "Move", 5 or 6 => "Battle", _ => "Unknown" };
+}

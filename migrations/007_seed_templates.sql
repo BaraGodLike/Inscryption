@@ -1,0 +1,26 @@
+-- ============================================================================
+-- Seed templates
+-- ============================================================================
+-- Catalog data is intentionally separate from the schema migration.
+-- Squirrel and Bee should be real rows in cards, but not collectible:
+--
+-- INSERT INTO cards
+--   (name,damage,hp,cost,type_cost,is_collectible,rarity)
+-- VALUES
+--   ('Squirrel',0,1,0,'NOTHING',FALSE,0),
+--   ('Bee',1,1,0,'NOTHING',FALSE,0);
+--
+-- After collectible cards are inserted, configure exactly six starter slots:
+--
+-- INSERT INTO starter_deck(position,card_id) VALUES
+--   (1,<id>),(2,<id>),(3,<id>),(4,<id>),(5,<id>),(6,<id>);
+--
+-- Duplicate card_id values are allowed.
+--
+-- Example Dapper calls:
+--   SELECT * FROM fn_user_get_profile(@user_id);
+--   SELECT * FROM fn_game_get_state(@game_id);
+--   SELECT sp_auth_register(@nickname,@password_hash,@token_hash,@expires_at);
+--   SELECT * FROM sp_game_draw_card(@game_id,@user_id,@deck_type);
+-- ============================================================================
+

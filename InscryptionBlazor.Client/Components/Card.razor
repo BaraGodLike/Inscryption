@@ -1,0 +1,15 @@
+<div class="game-card-face" title="@Description" aria-label="@Description">
+    <img class="card-art" src="@Art" alt="" @onerror="UseFallback" />
+    <img class="card-frame" src="/images/game/card-template.png" alt="" />
+    <div class="card-heading"><span>@CardData.Name</span>@if (CardData.CostType != "NOTHING") { <span class="card-cost">@if (CardData.CostType == "BLOOD") { <img src="/images/game/blood.png" alt="" /> } else { <img src="/images/game/bone.png" alt="" /> }<b>@CardData.Cost</b></span> }</div>
+    <div class="card-stats"><span>@CardData.Damage</span><span class="card-abilities">@string.Join(" · ", CardData.Abilities)</span><span class="card-hp"><img src="/images/game/heart.png" alt="" /><b>@CardData.Hp</b></span></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GameCardDto CardData { get; set; } = default!;
+    private string? failedArtPath;
+    private string FallbackArt => CardData.Name == "Squirrel" ? "/images/game/card-squirrel.png" : "/images/game/card-default.png";
+    private string Art => !string.IsNullOrWhiteSpace(CardData.ArtPath) && CardData.ArtPath != failedArtPath ? CardData.ArtPath : FallbackArt;
+    private void UseFallback() => failedArtPath = CardData.ArtPath;
+    private string Description => $"{CardData.Name}, attack {CardData.Damage}, health {CardData.Hp}, cost {CardData.Cost} {CardData.CostType}" + (CardData.Abilities.Length == 0 ? "" : $", {string.Join(", ", CardData.Abilities)}");
+}

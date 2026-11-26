@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-inscryption}
+      POSTGRES_USER: ${POSTGRES_USER:-inscryption}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inscryption_dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-inscryption}
+      PGUSER: ${POSTGRES_USER:-inscryption}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-inscryption_dev}
+    volumes:
+      - ./tables.sql:/workspace/tables.sql:ro
+      - ./migrations:/workspace/migrations:ro
+      - ./spec/development_seed.sql:/workspace/spec/development_seed.sql:ro
+      - ./docker/init.sql:/workspace/docker/init.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/workspace/docker/init.sql"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Host: db
+      Database__Port: "5432"
+      Database__Name: ${POSTGRES_DB:-inscryption}
+      Database__User: ${POSTGRES_USER:-inscryption}
+      Database__Password: ${POSTGRES_PASSWORD:-inscryption_dev}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-inscryption-local-development-key-change-before-deploy}
+    ports:
+      - "127.0.0.1:${APP_PORT:-5080}:8080"
+    volumes:
+      - data_protection_keys:/root/.aspnet/DataProtection-Keys
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+  data_protection_keys:

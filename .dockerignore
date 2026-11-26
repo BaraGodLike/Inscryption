@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+.git/
+.idea/
+.agents/
+.codex/
+.env
+.env.*
+.playwright-mcp/
+.codex-pg-test/
+.codex-publish-check/
+*.user
+*.suo

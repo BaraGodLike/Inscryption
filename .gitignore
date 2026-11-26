@@ -1,0 +1,40 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.local.json
+appsettings.*.local.json
+secrets.json
+*.key
+*.pem
+*.pfx
+*.p12
+.aws/
+
+# .NET build and test output
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+/artifacts/
+*.log
+
+# IDE settings and local tools
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+*.rsuser
+.playwright-mcp/
+.agents/
+.codex/
+.codex-pg-test/
+.codex-publish-check/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,295 @@
+@page "/game/{GameId:int}"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@implements IDisposable
+@inject AuthClient Auth
+@inject GameClient Games
+@inject RewardClient Rewards
+@inject LobbyRealtime Realtime
+@inject NavigationManager Navigation
+
+<PageTitle>Inscryption — Game</PageTitle>
+<main class="game-screen">
+    <header class="game-topbar"><a href="/"><img src="/images/game/arrow.svg" alt="" /> MENU</a>
+        @if (game is not null)
+        { <div class="game-header-center"><span class="timer-badge"><img src="/images/game/clock.svg" alt="" /> @Remaining</span><span class="stage-badge">Stage: @StageName(game.CurrentStage) @(game.IsPaused ? "— paused" : game.IsMyTurn ? "— your turn" : "")</span></div> }
+        <button @onclick="() => confirmingSurrender = true" disabled="@(game is null || result is not null || gameEnded || busy)">SURRENDER</button>
+    </header>
+    @if (loading) { <p class="game-message">Loading…</p> }
+    else if (game is null) { <p class="game-message" role="alert">@error</p> }
+    else
+    {
+        <div class="battlefield">
+            <aside class="game-left"><div class="scales"><img src="/images/game/scales.png" alt="" /><span>Scales: @game.ScalesPosition</span></div><div class="bones"><img src="/images/game/bone.png" alt="" /><span>x @game.MyBones</span></div></aside>
+            <section class="game-center" aria-label="Battlefield against @game.Opponent.Nickname">
+                <div class="board-rows">
+                    @foreach (var row in Rows)
+                    {
+                        <div class="board-row"><div class="row-label">@row.Label <img src="/images/game/line-short.svg" alt="" /></div>
+                            <div class="board-slots">@for (var column = 0; column < 4; column++)
+                            {
+                                var slotIndex = column;
+                                var card = game.Board.FirstOrDefault(c => c.IsMine == row.IsMine && c.Row == row.Row && c.Column == slotIndex);
+                                var canChoose = CanChooseSlot(row, card);
+                                <button type="button" class="board-slot @(row.Row == 0 ? "fog" : "battle") @(canChoose && card is null ? "placement-target" : "") @(card is not null && sacrifices.Contains(card.Card.Id) && row.IsMine ? "chosen" : "")" aria-label="@($"{row.Label}, slot {slotIndex + 1}")" disabled="@(!canChoose)" @onclick="() => ChooseSlot(row, slotIndex, card)">
+                                    <img class="slot-art" src="@(row.Row == 0 ? "/images/game/fog.png" : "/images/game/battle.png")" alt="" />
+                                    @if (card is not null) { <Card CardData="card.Card" /> }
+                                    @if (row.IsMine && card is not null && sacrifices.Contains(card.Card.Id)) { <span class="sacrifice-order">@(sacrifices.IndexOf(card.Card.Id) + 1)</span> }
+                                </button>
+                            }</div>
+                        </div>
+                        @if (row.Label == "ENEMY BATTLE") { <img class="board-divider" src="/images/game/line-long.svg" alt="" /> }
+                    }
+                </div>
+                <div class="hand" aria-label="Your hand">
+                    @foreach (var card in game.MyHand)
+                    {
+                        <button @key="card.Id" class="hand-card @(selectedCardId == card.Id ? "selected" : "")" type="button"
+                                aria-pressed="@(selectedCardId == card.Id ? "true" : "false")" disabled="@(!CanPlay || busy)" @onclick="() => SelectCard(card.Id)">
+                            <Card CardData="card" />
+                        </button>
+                    }
+                </div>
+            </section>
+            <aside class="game-right">
+                <button type="button" class="deck" disabled="@(!CanDraw || game.MyMainDeckCount == 0 || busy)" @onclick='() => Draw("MAIN")'>
+                    <img src="/images/game/predator.png" alt="" /><span>Predator (@game.MyMainDeckCount)</span>
+                </button>
+                <button type="button" class="deck" disabled="@(!CanDraw || game.MySquirrelCount == 0 || busy)" @onclick='() => Draw("SQUIRREL")'>
+                    <img src="/images/game/squirrel.png" alt="" /><span>Squirrel (@game.MySquirrelCount)</span>
+                </button>
+                <button type="button" class="red-button finish" disabled="@(!CanPlay || busy)" @onclick="Finish">FINISH</button>
+            </aside>
+        </div>
+        <div class="game-status">
+            @if (CanPlay && SelectedCard is { } selected)
+            {
+                @if (selected.CostType == "BLOOD" && SelectedBlood < selected.Cost)
+                {
+                    <span>Select sacrifices in order (Blood: @SelectedBlood / @selected.Cost).</span>
+                }
+                else
+                {
+                    <span>Choose an empty Fog slot to play @selected.Name@if (selected.CostType == "BLOOD") { <text> (Blood: @SelectedBlood / @selected.Cost)</text> }.</span>
+                }
+                <button @onclick="ClearSelection" disabled="@busy">Cancel</button>
+            }
+            else if (CanPlay) { <span>Select a card from your hand.</span> }
+            @if (CanDraw) { <span>Choose a deck to draw from.</span> }
+            <button @onclick="Load" disabled="@busy">Refresh</button>
+            @if (error is not null) { <p role="alert">@error</p> }
+        </div>
+    }
+    @if (confirmingSurrender && result is null)
+    {
+        <div class="modal-backdrop"><section class="collection-modal surrender-modal" role="dialog" aria-modal="true" aria-labelledby="surrender-title">
+            <h2 id="surrender-title">SURRENDER?</h2><p>This ends the match and awards the win to your opponent.</p>
+            <div class="lobby-actions"><button class="red-button" @onclick="Surrender" disabled="@busy">CONFIRM</button><button @onclick="() => confirmingSurrender = false" disabled="@busy">CANCEL</button></div>
+        </section></div>
+    }
+    @if (result is not null && game is not null)
+    {
+        <div class="modal-backdrop"><section class="collection-modal surrender-modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
+            <h2 id="result-title">@(result.WinnerUserId == game.Me.UserId ? "VICTORY" : "DEFEAT")</h2>
+            <p>Rating: @(result.WinnerUserId == game.Me.UserId ? $"+{result.WinnerDelta}" : result.LoserDelta.ToString())</p>
+            <div class="result-actions">
+                @if (rewardAvailable) { <a href="/?rewards=true">VIEW REWARDS</a> }
+                <a href="/">RETURN TO MENU</a>
+            </div>
+        </section></div>
+    }
+</main>
+
+@code {
+    [Parameter] public int GameId { get; set; }
+    private GameViewDto? game;
+    private bool loading = true, busy, disposed, confirmingSurrender;
+    private SurrenderResultDto? result;
+    private bool rewardAvailable;
+    private string? error;
+    private int? selectedCardId;
+    private readonly List<int> sacrifices = [];
+    private readonly SemaphoreSlim refreshLock = new(1, 1);
+    private System.Threading.Timer? clock;
+    private sealed record BoardRow(string Label, bool IsMine, int Row);
+    private static readonly BoardRow[] Rows = [new("ENEMY FOG", false, 0), new("ENEMY BATTLE", false, 1), new("YOUR BATTLE", true, 1), new("YOUR FOG", true, 0)];
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        if (game is not null)
+        {
+            Realtime.GameChanged += OnGameChanged;
+            Realtime.GameEnded += OnGameEnded;
+            Realtime.SessionReplaced += OnSessionReplaced;
+            Realtime.Reconnected += RefreshView;
+            try { await Realtime.StartAsync(); await RefreshView(); }
+            catch (Exception) { error = "Live updates are unavailable. Use Refresh."; }
+        }
+        clock = new System.Threading.Timer(_ => _ = InvokeAsync(StateHasChanged), null, 1000, 1000);
+    }
+    private bool gameEnded;
+    private bool CanAct => !gameEnded && result is null && game is { IsMyTurn: true, IsPaused: false } &&
+        (game.EndOfStage is null || game.EndOfStage.Value.ToUniversalTime() > DateTime.UtcNow);
+    private bool CanPlay => CanAct && game?.CurrentStage is 2 or 3;
+    private bool CanDraw => CanAct && game?.CurrentStage is 0 or 1;
+    private GameCardDto? SelectedCard => game?.MyHand.FirstOrDefault(card => card.Id == selectedCardId);
+    private int SelectedBlood => sacrifices.Sum(id => game?.Board.FirstOrDefault(card => card.IsMine && card.Card.Id == id) is { } card && card.Row == 1 && card.Card.Abilities.Contains("Worthy Sacrifice") ? 3 : 1);
+    private static bool IsOpenFog(BoardRow row, GameBoardCardDto? card) => row.IsMine && row.Row == 0 && card is null;
+    private bool CanChooseSlot(BoardRow row, GameBoardCardDto? card)
+    {
+        if (busy || !CanPlay || !row.IsMine || SelectedCard is not { } selected) return false;
+        var needsBlood = selected.CostType == "BLOOD" && SelectedBlood < selected.Cost;
+        return card is null
+            ? IsOpenFog(row, card) && !needsBlood
+            : needsBlood || sacrifices.Contains(card.Card.Id);
+    }
+
+    private Task ChooseSlot(BoardRow row, int column, GameBoardCardDto? card)
+    {
+        if (SelectedCard is not { } selected || !CanChooseSlot(row, card)) return Task.CompletedTask;
+        if (card is null)
+            return RunTurnCommand(() => Games.PlayAsync(GameId, selected.Id, column, sacrifices.ToArray()));
+        if (!sacrifices.Remove(card.Card.Id)) sacrifices.Add(card.Card.Id);
+        return Task.CompletedTask;
+    }
+
+    private void SelectCard(int id)
+    {
+        var alreadySelected = selectedCardId == id;
+        ClearSelection();
+        if (!alreadySelected) selectedCardId = id;
+        error = null;
+    }
+    private void ClearSelection() { selectedCardId = null; sacrifices.Clear(); }
+    private Task Draw(string deck) => CanDraw && game is { } current
+        ? RunTurnCommand(() => Games.DrawAsync(GameId, current.CurrentStage, deck))
+        : Task.CompletedTask;
+    private Task Finish() => CanPlay && game is { } current
+        ? RunTurnCommand(async () =>
+        {
+            if (await Games.FinishAsync(GameId, current.CurrentStage) is { } outcome)
+                await ShowResult(outcome);
+        })
+        : Task.CompletedTask;
+
+    private async Task RunTurnCommand(Func<Task> command)
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try
+        {
+            await command();
+            ClearSelection();
+            if (result is null) await RefreshView();
+        }
+        catch (InvalidOperationException ex) { error = PlayError(ex.Message); }
+        catch (UnauthorizedAccessException) { error = "You are not a participant in this game."; }
+        catch (HttpRequestException) { error = "Unable to complete the action. Please try again."; }
+        finally { busy = false; }
+    }
+    private static string PlayError(string code) => code switch
+    {
+        "INSUFFICIENT_BLOOD" => "Not enough sacrifices for this card.",
+        "EXTRA_SACRIFICE" => "Too many sacrifices were selected.",
+        "INSUFFICIENT_BONES" => "Not enough bones.",
+        "STAGE_EXPIRED" => "Time is up. Waiting for the next stage.",
+        "GAME_PAUSED" => "The match is paused.",
+        "FOG_SLOT_OCCUPIED" => "This slot is already occupied.",
+        "NOT_CURRENT_PLAYER" or "NOT_GAME_PLAYER" or "INVALID_STAGE" => "You cannot take this action in the current stage.",
+        "DECK_EMPTY" or "SQUIRREL_DECK_EMPTY" => "This deck is empty.",
+        "CARD_NOT_IN_HAND" or "INVALID_SACRIFICE" => "The selected cards are no longer available. Refresh and try again.",
+        _ => "The action could not be completed."
+    };
+    private async Task OnGameChanged(int id) { if (id == GameId) await RefreshView(); }
+    private Task OnGameEnded(int id, int winnerId, int winnerDelta, int loserDelta) => id != GameId
+        ? Task.CompletedTask
+        : InvokeAsync(() => ShowResult(new SurrenderResultDto(winnerId, winnerDelta, loserDelta)));
+
+    private async Task ShowResult(SurrenderResultDto outcome)
+    {
+        if (disposed || result is not null) return;
+        result = outcome;
+        confirmingSurrender = false;
+        StateHasChanged();
+        if (game?.Me.UserId != outcome.WinnerUserId) return;
+
+        try
+        {
+            rewardAvailable = await Rewards.IsAvailableAsync();
+            if (!disposed) StateHasChanged();
+        }
+        catch (HttpRequestException)
+        {
+            // The player can still open rewards from the main menu.
+        }
+    }
+    private async Task Surrender()
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try { await ShowResult(await Games.SurrenderAsync(GameId)); }
+        catch (UnauthorizedAccessException) { error = "You are not a participant in this game."; confirmingSurrender = false; }
+        catch (HttpRequestException) { error = "Unable to surrender. Please refresh the game."; confirmingSurrender = false; }
+        catch (InvalidOperationException) { error = "The match could not be ended. Please refresh."; confirmingSurrender = false; }
+        finally { busy = false; }
+    }
+    private async Task RefreshView()
+    {
+        if (disposed) return;
+        await refreshLock.WaitAsync();
+        try
+        {
+            if (disposed || result is not null) return;
+            var updated = await Games.GetAsync(GameId);
+            await InvokeAsync(() =>
+            {
+                if (disposed || result is not null) return;
+                if (updated is null)
+                {
+                    gameEnded = true;
+                    error = "This game has ended.";
+                }
+                else game = updated;
+                ClearSelection();
+                StateHasChanged();
+            });
+        }
+        catch (HttpRequestException) { await InvokeAsync(() => { error = "Could not refresh the game."; StateHasChanged(); }); }
+        finally { refreshLock.Release(); }
+    }
+    private Task OnSessionReplaced() => InvokeAsync(() => { error = "This session was opened elsewhere. Live updates have stopped in this tab."; StateHasChanged(); });
+    private async Task Load()
+    {
+        loading = true; error = null;
+        try
+        {
+            if (!await Auth.RestoreAsync()) { Navigation.NavigateTo("/auth"); return; }
+            game = await Games.GetAsync(GameId);
+            if (game is null) error = "Game not found.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized) { Navigation.NavigateTo("/auth"); }
+        catch (UnauthorizedAccessException) { error = "You are not a participant in this game."; game = null; }
+        catch (HttpRequestException) { error = "Unable to load the game. Please try again."; game = null; }
+        finally { loading = false; }
+    }
+    private string Remaining
+    {
+        get
+        {
+            if (game?.IsPaused == true)
+                return game.PausedRemainingSeconds is int seconds ? FormatTime(seconds) : "∞";
+            return game?.EndOfStage is DateTime end
+                ? FormatTime(Math.Max(0, Math.Ceiling((end.ToUniversalTime() - DateTime.UtcNow).TotalSeconds)))
+                : "∞";
+        }
+    }
+    private static string FormatTime(double seconds) => TimeSpan.FromSeconds(seconds).ToString(@"mm\:ss");
+    private static string StageName(int stage) => stage switch { 0 or 1 => "Draw", 2 or 3 => "Play cards", 4 => "Move", 5 or 6 => "Battle", _ => "Unknown" };
+    public void Dispose()
+    {
+        disposed = true; clock?.Dispose();
+        Realtime.GameChanged -= OnGameChanged;
+        Realtime.GameEnded -= OnGameEnded;
+        Realtime.SessionReplaced -= OnSessionReplaced;
+        Realtime.Reconnected -= RefreshView;
+    }
+}

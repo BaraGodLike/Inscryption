@@ -1,0 +1,68 @@
+@page "/auth"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject AuthClient Session
+@inject LobbyRealtime Realtime
+@inject NavigationManager Navigation
+@using System.Net
+
+<PageTitle>Inscryption — Sign in</PageTitle>
+<main class="auth-page">
+    <section class="auth-frame" aria-labelledby="auth-title">
+        <form class="auth-form" @onsubmit="Submit" @onsubmit:preventDefault>
+            <h1 id="auth-title">Say your name</h1>
+            <label class="auth-input">
+                <img src="images/auth/nickname.svg" alt="" />
+                <span class="visually-hidden">Nickname</span>
+                <input @bind="nickname" maxlength="16" autocomplete="username" placeholder="Nickname" required />
+            </label>
+            <div class="auth-input">
+                <img src="images/auth/password.svg" alt="" />
+                <label for="password" class="visually-hidden">Password</label>
+                <input id="password" @bind="password" type="@(showPassword ? "text" : "password")" autocomplete="@(register ? "new-password" : "current-password")" placeholder="Password" required />
+                <button class="password-toggle" type="button" @onclick="() => showPassword = !showPassword" aria-label="@(showPassword ? "Hide password" : "Show password")" aria-pressed="@showPassword">
+                    <img src="images/auth/eye.svg" alt="" />
+                </button>
+            </div>
+            <button class="auth-submit" type="submit" disabled="@busy">@(busy ? "PLEASE WAIT" : "ENTER")</button>
+            @if (error is not null) { <p class="auth-error" role="alert">@error</p> }
+        </form>
+        <div class="auth-switch" role="group" aria-label="Authentication mode">
+            <button class="@(!register ? "selected" : "")" type="button" @onclick="() => SetMode(false)" aria-pressed="@(!register)">Login</button>
+            <button class="@(register ? "selected" : "")" type="button" @onclick="() => SetMode(true)" aria-pressed="@register">Register</button>
+        </div>
+    </section>
+</main>
+
+@code {
+    private string nickname = "";
+    private string password = "";
+    private string? error;
+    private bool register, showPassword, busy;
+
+    private void SetMode(bool value) { register = value; error = null; }
+    private async Task Submit()
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try
+        {
+            var status = await Session.SignInAsync(nickname, password, register);
+            if (status == HttpStatusCode.OK)
+            {
+                await Realtime.DisposeAsync();
+                password = "";
+                var invite = InvitationLink.Read(Navigation.Uri);
+                Navigation.NavigateTo(invite is null ? "/" : $"/#invite={invite}");
+            }
+            else error = status switch
+            {
+                HttpStatusCode.Conflict => "This nickname is already taken.",
+                HttpStatusCode.Unauthorized => "Invalid nickname or password.",
+                HttpStatusCode.BadRequest => "Please check your nickname and password.",
+                _ => "Unable to sign in. Please try again."
+            };
+        }
+        catch (HttpRequestException) { error = "Unable to reach the server. Please try again."; }
+        finally { busy = false; }
+    }
+}

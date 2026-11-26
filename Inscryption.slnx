@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Solution files/">
+    <File Path="docker-compose.yml"/>
+    <File Path=".env"/>
+  </Folder>
+  
+  <Folder Name="/Migrations/">
+    <File Path="tables.sql"/>
+  </Folder>
+  <Project Path="InscryptionBlazor/InscryptionBlazor.csproj" />
+  <Project Path="InscryptionBlazor.Client/InscryptionBlazor.Client.csproj" />
+</Solution>

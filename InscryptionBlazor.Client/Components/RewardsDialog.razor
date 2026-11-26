@@ -1,0 +1,111 @@
+@inject RewardClient Rewards
+
+<div class="modal-backdrop">
+    <section class="collection-modal rewards-modal" role="dialog" aria-modal="true" aria-labelledby="rewards-title">
+        <header><h2 id="rewards-title">REWARDS</h2><button @onclick="Close" disabled="@busy" aria-label="Close rewards">×</button></header>
+        @if (busy && reward is null)
+        {
+            <p role="status">Loading…</p>
+        }
+        @if (notice is not null)
+        {
+            <p role="status">@notice</p>
+        }
+        @if (error is not null)
+        {
+            <p role="alert">@error</p>
+            @if (reward is null) { <button @onclick="Load" disabled="@busy">Retry</button> }
+        }
+        @if (reward is { } current)
+        {
+            var adding = current.Kind == "ADD";
+            var canChoose = adding || current.Options.Length > 4;
+            <p>Unlocked at @current.Rating rating. @(adding ? "Choose one card to add to your collection." :
+                canChoose ? "Choose a card to remove, or skip removal." : "Your collection must keep at least four cards. You can skip removal.")</p>
+            <div class="collection-list">
+                @foreach (var option in current.Options)
+                {
+                    var id = option.InstanceId ?? option.Card.Id;
+                    <button @key="id" type="button" class="catalog-card reward-option" disabled="@(!canChoose || busy)"
+                            aria-pressed="@(selectedId == id ? "true" : "false")" @onclick="() => selectedId = id">
+                        <Card CardData="option.Card" />
+                    </button>
+                }
+            </div>
+            <div class="reward-actions">
+                <button class="red-button" disabled="@(busy || selectedId is null)" @onclick="() => Claim(selectedId)">
+                    @(adding ? "ADD CARD" : "REMOVE CARD")
+                </button>
+                @if (!adding)
+                {
+                    <button type="button" disabled="@busy" @onclick="() => Claim(null)">SKIP REMOVAL</button>
+                }
+            </div>
+        }
+        else if (!busy && error is null)
+        {
+            <p>No available rewards</p>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback Claimed { get; set; }
+    private RewardDto? reward;
+    private int? selectedId;
+    private bool busy;
+    private string? error;
+    private string? notice;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        busy = true;
+        try { await ReadNext(); }
+        finally { busy = false; }
+    }
+
+    private async Task ReadNext()
+    {
+        reward = null;
+        selectedId = null;
+        error = null;
+        try { reward = await Rewards.GetNextAsync(); }
+        catch (RewardException ex) { error = Message(ex); }
+        catch (HttpRequestException) { error = "Unable to load rewards."; }
+    }
+
+    private async Task Claim(int? id)
+    {
+        if (busy || reward is not { } current || (current.Kind == "ADD" && id is null)) return;
+        busy = true;
+        error = null;
+        notice = null;
+        try
+        {
+            await Rewards.ClaimAsync(current.Id, id);
+            notice = current.Kind == "ADD" ? "Card added." : id is null ? "Removal skipped." : "Card removed.";
+            await Claimed.InvokeAsync();
+            await ReadNext();
+        }
+        catch (RewardException ex)
+        {
+            if (ex.Message == "AWARD_NOT_AVAILABLE") await ReadNext();
+            error ??= Message(ex);
+        }
+        catch (HttpRequestException) { error = "Unable to claim this reward."; }
+        finally { busy = false; }
+    }
+
+    private static string Message(RewardException ex) => ex.Message switch
+    {
+        "AWARD_OPTIONS_UNAVAILABLE" => "There are too few available card types to offer this reward.",
+        "AWARD_NOT_AVAILABLE" => "This reward is no longer available.",
+        "INVALID_AWARD_OPTION" => "Choose one of the offered cards.",
+        "CARD_NOT_OWNED" => "This card is no longer in your collection.",
+        "MIN_CARD_COUNT" => "Your collection must keep at least four cards.",
+        _ => "Unable to load or claim this reward."
+    };
+}
