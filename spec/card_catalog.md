@@ -4,7 +4,7 @@
 
 Стартовый комплект включает две Ash Pika и по одной Bramble Marten, Soot Kite, Thornback Badger и Gloam Lynx. Он даёт бесплатную защиту и четыре варианта за одну кровь. Числа ниже соответствуют текущему каталогу.
 
-В наградах ранг редкости 1 имеют Gloam Lynx, Lantern Owlet, Grave Jackal, Tallow Wasp, Riven Scorpion и Oath Rabbit. Ранг 2 имеют Hollow Elk, Pale Ferret и Mire Viper. У остальных коллекционных карт ранг 0.
+В наградах ранг редкости 1 имеют Gloam Lynx, Lantern Owlet, Grave Jackal, Tallow Wasp, Riven Scorpion, Oath Rabbit, Cinder Wolverine, Flint Boar, Gutter Otter Pup и Gravel Hyena. Ранг 2 имеют Hollow Elk, Pale Ferret, Mire Viper, Barrow Bear и Sepulcher Crow. У остальных коллекционных карт ранг 0.
 
 ## Коллекционные карты
 
@@ -27,8 +27,19 @@
 | Mould Skunk | 1 / 3 | 1 кровь | **Stinky.** Снижает урон противостоящей Battle-карты на один, вплоть до нуля. | Полосатый скунс поднял хвост над бревном с грибами в сером тумане. |
 | Shroud Ant | 0 / 2 | 2 кости | **Ant.** Базовый урон равен числу союзных муравьёв в Battle, включая самого себя. | Чёрный бронированный муравей ведёт колонну под полупрозрачным листом. |
 | Oath Rabbit | 0 / 2 | 1 кость | **Worthy Sacrifice.** Даёт три крови при жертве в Battle. В Fog даёт одну. | Небольшой каштановый кролик с красной лентой на шее в кольце старых камней. |
+| Cinder Wolverine | 3 / 2 | 6 костей | Без способности. Даёт сильный прямой удар за накопленные кости. | Росомаха с тёмной маской и покрытой инеем шерстью на обугленном стволе. |
+| Barrow Bear | 4 / 1 | 2 крови | Без способности. Сильный удар, но медведь погибает от любого урона. | Крупный бурый медведь в проёме кургана между выветренными камнями. |
+| Flint Boar | 2 / 4 | 2 крови | Без способности. Выдерживает несколько ударов в занятой полосе. | Серый кабан выбегает из терновника по россыпи кремня. |
+| Sepulcher Crow | 2 / 1 | 4 кости | **Flying.** Обходит обычную защиту, но уязвим для Mighty Leap. | Чёрный ворон с расправленными крыльями над могильным камнем. |
+| Cairn Tortoise | 1 / 4 | 5 костей | Без способности. Защищает полосу за счёт запаса здоровья. | Старая черепаха с панцирем цвета сланца на замшелых речных камнях. |
+| Gutter Otter Pup | 0 / 2 | 3 кости | **Fledgling.** После полного раунда в Battle вырастает в Gutter Otter перед следующей атакой. | Детёныш выдры с тёмной шерстью и светлым подбородком выглядывает из корней ольхи. |
+| Hush Heron | 1 / 2 | 2 кости | **Guardian.** Перекрывает полосу наступающему противнику. | Высокая светло-серая цапля стоит в серебристых камышах. |
+| Gravel Hyena | 3 / 1 | 3 кости | Без способности. Сильный удар, но любой урон выводит её из боя. | Худощавая полосатая гиена на каменистом гребне над тёмным лесом. |
+| Widow Moth | 1 / 1 | 2 кости | **Flying.** Может ударить напрямую сквозь обычного защитника. | Тёмный мотылёк с бледными пятнами на крыльях сидит на берёзовом стволе. |
 
 ## Проверка баланса
+
+Этот прогон предшествовал добавлению Cinder Wolverine, Barrow Bear, Flint Boar, Sepulcher Crow и Cairn Tortoise.
 
 Боты сыграли 8 704 партии на исходном наборе и столько же после правок. В каждой паре колод менялась одна из шести карт. Использовались два состава из пяти общих карт, две стратегии, разные порядки добора и обе позиции первого атакующего. Удары, переход Fog → Battle и срабатывание способностей рассчитывал игровой движок. При 26 раундах без победителя фиксировалась ничья.
 
@@ -47,6 +58,26 @@
 
 Ash Pika и Lantern Owlet остались сильными в обеих стратегиях, около 59–60% после правок. Pika даёт стартовым колодам бесплатную жертву, а сила Owlet зависит от выживания до следующего раунда. Их характеристики стоит оценить по партиям игроков.
 
+### Проверка двух расширений
+
+Девять новых коллекционных карт сравнивались с 17 картами прежнего каталога. В каждой паре колод менялась одна карта, использовались два состава из пяти общих карт и две стратегии бота. Первый атакующий менялся, а обе стороны получали одинаковый порядок позиций при перемешивании. Удары и превращения рассчитывал текущий боевой движок. Ничья после 26 раундов приносила половину очка.
+
+В исходном прогоне из 8 568 партий диапазон долей очков составлял 35,8–72,8%. После подбора характеристик на тех же раздачах он сократился до 43,5–59,6%. Независимый контроль на 8 568 новых раздачах дал 41,9–56,3%. Результаты ботов зависят от тестовых колод и стратегии и не заменяют статистику игроков.
+
+| Карта | Корректировка | Доля очков в независимом контроле |
+|---|---|---:|
+| Cinder Wolverine | Стоимость выросла с 4 до 6 костей. | 49–53% |
+| Barrow Bear | Стоимость упала с 3 до 2 крови, здоровье с 4 до 1. | 46–52% |
+| Flint Boar | Характеристики изменились с 3 / 2 на 2 / 4. | 51–54% |
+| Sepulcher Crow | Сохранены характеристики 2 / 1 и цена 4 кости. | 42% |
+| Cairn Tortoise | Здоровье снизилось с 5 до 4, цена выросла с 3 до 5 костей. | 48–54% |
+| Gutter Otter Pup | Цена выросла с 2 до 3 костей, взрослая форма получила 2 HP вместо 3. | 52% |
+| Hush Heron | Сохранены характеристики 1 / 2 и цена 2 кости. | 50–56% |
+| Gravel Hyena | Сохранены характеристики 3 / 1 и цена 3 кости. | 49–51% |
+| Widow Moth | Сохранены характеристики 1 / 1 и цена 2 кости. | 43–47% |
+
+В независимом контроле Gutter Otter Pup превратился во взрослую форму в 420 из 952 матчей с ним в колоде.
+
 ## Служебные карты
 
 | Карта | Урон / HP | Стоимость | Как появляется | Внешний вид |
@@ -54,6 +85,7 @@ Ash Pika и Lantern Owlet остались сильными в обеих стр
 | Squirrel | 0 / 1 | Бесплатно | Добор из отдельного запаса белок. Может закрыть полосу или стать жертвой. | Рыжая белка с жёлудем сидит на замшелой ветке в янтарном тумане. |
 | Bee | 1 / 1 | Бесплатно | Появляется благодаря Hive и добавляет дешёвую угрозу в руку. | Мохнатая янтарная пчела летит над сотами в дупле. |
 | Lantern Owl | 2 / 3 | Бесплатно | Взрослая форма Lantern Owlet. **Flying** позволяет наносить прямой урон сквозь обычных защитников. | Взрослая сова с расправленными крыльями в проёме башни, снизу свет фонаря. |
+| Gutter Otter | 3 / 2 | Взрослая форма | Появляется из Gutter Otter Pup с полным здоровьем. Без способности. | Взрослая выдра со светлым подбородком выходит из чёрной воды под корнями ольхи. |
 
 ## Старые тестовые карты
 
@@ -96,5 +128,21 @@ Ash Pika и Lantern Owlet остались сильными в обеих стр
 - **Mould Skunk.** A broad striped skunk facing sideways with tail raised, pale gray mist curling around fungal growth on a log.
 - **Shroud Ant.** A black armored ant at the head of a line of smaller ants beneath a translucent leaf, reflected copper highlights.
 - **Oath Rabbit.** A small chestnut rabbit with a thin red cloth ribbon tied around its neck sits in a quiet ring of weathered woodland stones.
+
+Запросы для пяти новых карт
+
+- **cinder-wolverine.** Original square dark-fantasy woodland creature portrait for a card game. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A sturdy wolverine with a dark face mask and frost-matted russet fur stands on a charred fallen log over pale animal bones. Small amber embers illuminate its claws.
+- **barrow-bear.** Original square dark-fantasy woodland creature portrait for a card game. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A huge dark brown bear in a lichen-covered burial mound entrance, massive shoulders and a ragged winter coat lit by ochre twilight. Weathered upright stones frame the silhouette.
+- **flint-boar.** Original square dark-fantasy woodland creature portrait for a card game. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A slate-grey wild boar charges diagonally out of a dark bramble thicket over broken flint, short pale tusks and bristled fur catching copper light.
+- **sepulcher-crow.** Original square dark-fantasy woodland creature portrait for a card game. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A black crow with unfolded wings above a weathered ossuary stone, the feathers edged with muted blue and rust light, twisted graveyard yew behind it.
+- **cairn-tortoise.** Original square dark-fantasy woodland creature portrait for a card game. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A heavy old tortoise on mossy river stones, broad shell mottled with lichen and shaped like weather-rounded slate, raised head in low warm forest light.
+
+Запросы для второй группы новых карт
+
+- **gutter-otter-pup.** Original square dark-fantasy woodland card illustration. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A small river otter pup with dark umber fur and a pale cream chin peers out between wet black alder roots, with amber reflections in the marsh behind. Stubby paws and a round, clearly juvenile head.
+- **gutter-otter.** Original square dark-fantasy woodland card illustration. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. An adult river otter with dark umber fur and a distinctive pale cream chin emerging from dark water under wet black alder roots, strong long body, streamlined head, amber marsh reflections. No other animal.
+- **hush-heron.** Original square dark-fantasy woodland card illustration. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A tall pearl-gray heron planted in silver reeds along a cold dark marsh, head drawn back like a sentinel, pale neck rimmed by copper dusk light.
+- **gravel-hyena.** Original square dark-fantasy woodland card illustration. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A lean striped hyena on a shale ridge above misty dark woodland, sandstone fur and raised charcoal mane, wary sideways stare, rust light on broken rock.
+- **widow-moth.** Original square dark-fantasy woodland card illustration. Painterly gouache and rough dry-brush texture, realistic animal anatomy, earthy low-saturation colors, rich readable silhouette in the center, restrained copper highlights, charcoal shadows. Full-bleed illustration with background, no letters, typography, border, frame or interface. A silvery charcoal moth resting wings open on a hollow birch trunk at dusk, large wing silhouette and pale tear-shaped spots, soft brass rim lighting and dry lichen.
 
 </details>

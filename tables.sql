@@ -21,6 +21,7 @@ BEGIN;
 \ir migrations/015_reward_progression.sql
 \ir migrations/016_card_balance.sql
 \ir migrations/017_extend_reward_progression.sql
+\ir migrations/018_limit_concurrent_matches.sql
 
 COMMIT;
 

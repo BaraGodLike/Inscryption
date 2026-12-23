@@ -208,6 +208,9 @@ button:disabled { cursor: wait; opacity: .65; }
 .hand-card:disabled { opacity: 1; cursor: default; }
 .hand-card.selected { transform: translateY(-4px); outline: 2px solid #efcf91; outline-offset: 1px; border-radius: 4px; }
 .game-card-face { position: relative; isolation: isolate; container-type: inline-size; width: 100%; height: 100%; color: #432b24; overflow: hidden; }
+.card-tooltip { position: fixed; z-index: 120; width: max-content; max-width: min(290px, calc(100dvw - 24px)); padding: 10px 12px; border: 1px solid #a87f57; border-radius: 6px; background: #211a1b; box-shadow: 0 5px 16px #000b; color: #eee1cd; font: 400 14px/1.35 var(--text-font); pointer-events: none; }
+.card-tooltip strong { display: block; margin-bottom: 4px; color: #f0c983; font: 400 20px/1.1 var(--display-font); }
+.card-tooltip span { white-space: pre-line; }
 .card-art { position: absolute; left: 3.5%; top: 15%; width: 93%; height: 58%; object-fit: cover; }
 .card-frame { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; }
 .card-heading, .card-number, .card-abilities { position: absolute; z-index: 2; }

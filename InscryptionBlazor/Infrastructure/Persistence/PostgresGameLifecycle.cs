@@ -7,12 +7,20 @@ namespace InscryptionBlazor.Infrastructure.Persistence;
 public sealed class PostgresGameLifecycle(NpgsqlDataSource database)
 {
     internal sealed record Change(int GameId, int Attacker, int Defender, CombatReplay? Replay);
-    private sealed record GameStage(int Stage, int Attacker, int Defender, bool Paused, bool Expired);
+    private sealed record GameStage(int Stage, int Attacker, int Defender, bool Paused, bool Expired, bool EmptyPlay);
+
+    // Both discovery and the locked recheck use the same test for an empty Play stage.
+    private const string EmptyPlay = """
+        g.current_stage IN (2, 3) AND NOT EXISTS (
+            SELECT 1 FROM hand_cards h
+            WHERE h.player_id = CASE g.current_stage WHEN 2 THEN g.attack_id ELSE g.defense_id END
+        )
+        """;
 
     public async Task<int[]> FindPendingAsync(int[] online, CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
-        return (await connection.QueryAsync<int>(new CommandDefinition("""
+        return (await connection.QueryAsync<int>(new CommandDefinition($"""
             SELECT g.id
             FROM games g JOIN players a ON a.id = g.attack_id JOIN players d ON d.id = g.defense_id
             CROSS JOIN LATERAL (
@@ -20,6 +28,7 @@ public sealed class PostgresGameLifecycle(NpgsqlDataSource database)
             ) presence
             WHERE (g.paused_at IS NULL AND (
                        NOT presence.has_online_player OR g.current_stage BETWEEN 4 AND 6 OR g.end_of_stage <= now()
+                       OR ({EmptyPlay})
                    ))
                OR (g.paused_at IS NOT NULL AND presence.has_online_player)
             ORDER BY g.id
@@ -54,9 +63,10 @@ public sealed class PostgresGameLifecycle(NpgsqlDataSource database)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        var game = await connection.QuerySingleOrDefaultAsync<GameStage>(new CommandDefinition("""
+        var game = await connection.QuerySingleOrDefaultAsync<GameStage>(new CommandDefinition($"""
             SELECT current_stage AS Stage, a.user_id AS Attacker, d.user_id AS Defender,
-                paused_at IS NOT NULL AS Paused, COALESCE(end_of_stage <= clock_timestamp(), FALSE) AS Expired
+                paused_at IS NOT NULL AS Paused, COALESCE(end_of_stage <= clock_timestamp(), FALSE) AS Expired,
+                ({EmptyPlay}) AS EmptyPlay
             FROM games g JOIN players a ON a.id = g.attack_id JOIN players d ON d.id = g.defense_id
             WHERE g.id = @gameId
             FOR UPDATE OF g
@@ -70,7 +80,7 @@ public sealed class PostgresGameLifecycle(NpgsqlDataSource database)
             await connection.ExecuteAsync(new CommandDefinition("SELECT sp_game_set_stage_paused(@gameId, @shouldPause)",
                 new { gameId, shouldPause }, transaction, cancellationToken: cancellationToken));
         }
-        else if (advance && !shouldPause && (game.Expired || game.Stage >= 4))
+        else if (advance && !shouldPause && (game.Expired || game.Stage >= 4 || game.EmptyPlay))
         {
             var stage = game.Stage;
             if (stage <= 3)

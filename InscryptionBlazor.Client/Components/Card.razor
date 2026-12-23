@@ -1,4 +1,4 @@
-<div class="game-card-face" title="@Description" aria-label="@Description">
+<div class="game-card-face" data-card-name="@CardData.Name" data-card-tooltip="@Tooltip" aria-label="@Description">
     <img class="card-art" src="@Art" alt="" @onerror="UseFallback" />
     <img class="card-frame" src="/images/game/card-template.webp" alt="" />
     <div class="card-heading">
@@ -22,10 +22,17 @@
     private string FallbackArt => CardData.Name == "Squirrel" ? "/images/game/card-squirrel.webp" : "/images/game/card-default.webp";
     private string Art => !string.IsNullOrWhiteSpace(CardData.ArtPath) && CardData.ArtPath != failedArtPath ? CardData.ArtPath : FallbackArt;
     private void UseFallback() => failedArtPath = CardData.ArtPath;
-    private string Description => string.Join("\n", new[]
+    private string Description => $"{CardData.Name}. {Tooltip}";
+    private string Tooltip => string.Join("\n", new[]
     {
-        $"{CardData.Name}, attack {CardData.Damage}, health {CardData.Hp}, cost {CardData.Cost} {CardData.CostType}"
+        $"Attack {CardData.Damage} · Health {CardData.Hp} · {CostLabel}"
     }.Concat(CardData.Abilities.Select(DescribeAbility)));
+    private string CostLabel => CardData.CostType switch
+    {
+        "BLOOD" => $"Cost {CardData.Cost} blood",
+        "BONES" => $"Cost {CardData.Cost} {(CardData.Cost == 1 ? "bone" : "bones")}",
+        _ => "Free"
+    };
 
     private string AbilityLabel(string ability) => (ability, CardData.RunnerDirection) switch
     {

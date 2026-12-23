@@ -38,7 +38,17 @@ INSERT INTO cards (name, damage, hp, cost, type_cost, is_collectible, rarity) VA
     ('Moss Ibex',        1, 3, 1, 'BLOOD',   TRUE,  0),
     ('Mould Skunk',      1, 3, 1, 'BLOOD',   TRUE,  0),
     ('Shroud Ant',       0, 2, 2, 'BONES',   TRUE,  0),
-    ('Oath Rabbit',      0, 2, 1, 'BONES',   TRUE,  1)
+    ('Oath Rabbit',      0, 2, 1, 'BONES',   TRUE,  1),
+    ('Cinder Wolverine', 3, 2, 6, 'BONES',  TRUE,  1),
+    ('Barrow Bear',      4, 1, 2, 'BLOOD',   TRUE,  2),
+    ('Flint Boar',       2, 4, 2, 'BLOOD',   TRUE,  1),
+    ('Sepulcher Crow',   2, 1, 4, 'BONES',   TRUE,  2),
+    ('Cairn Tortoise',   1, 4, 5, 'BONES',   TRUE,  0),
+    ('Gutter Otter Pup', 0, 2, 3, 'BONES',   TRUE,  1),
+    ('Gutter Otter',     3, 2, 0, 'NOTHING', FALSE, 1),
+    ('Hush Heron',       1, 2, 2, 'BONES',   TRUE,  0),
+    ('Gravel Hyena',     3, 1, 3, 'BONES',   TRUE,  1),
+    ('Widow Moth',       1, 1, 2, 'BONES',   TRUE,  0)
 ON CONFLICT (name) DO NOTHING;
 
 -- Backfill artwork for both new and existing catalogs while keeping custom art.
@@ -64,7 +74,17 @@ FROM (VALUES
     ('Moss Ibex', 'moss-ibex'),
     ('Mould Skunk', 'mould-skunk'),
     ('Shroud Ant', 'shroud-ant'),
-    ('Oath Rabbit', 'oath-rabbit')
+    ('Oath Rabbit', 'oath-rabbit'),
+    ('Cinder Wolverine', 'cinder-wolverine'),
+    ('Barrow Bear', 'barrow-bear'),
+    ('Flint Boar', 'flint-boar'),
+    ('Sepulcher Crow', 'sepulcher-crow'),
+    ('Cairn Tortoise', 'cairn-tortoise'),
+    ('Gutter Otter Pup', 'gutter-otter-pup'),
+    ('Gutter Otter', 'gutter-otter'),
+    ('Hush Heron', 'hush-heron'),
+    ('Gravel Hyena', 'gravel-hyena'),
+    ('Widow Moth', 'widow-moth')
 ) AS art(card_name, slug)
 WHERE c.name = art.card_name AND NULLIF(btrim(c.art_path), '') IS NULL;
 
@@ -78,7 +98,9 @@ FROM (VALUES
     ('Grave Jackal', 'Bone King'), ('Tallow Wasp', 'Hive'),
     ('Pale Ferret', 'Unkillable'), ('Mire Viper', 'Death Touch'),
     ('Riven Scorpion', 'Split Strike'), ('Moss Ibex', 'Mighty Leap'),
-    ('Mould Skunk', 'Stinky'), ('Shroud Ant', 'Ant'), ('Oath Rabbit', 'Worthy Sacrifice')
+    ('Mould Skunk', 'Stinky'), ('Shroud Ant', 'Ant'), ('Oath Rabbit', 'Worthy Sacrifice'),
+    ('Sepulcher Crow', 'Flying'), ('Gutter Otter Pup', 'Fledgling'),
+    ('Hush Heron', 'Guardian'), ('Widow Moth', 'Flying')
 ) AS assignments(card_name, ability_name)
 JOIN cards c ON c.name = assignments.card_name
 JOIN abilities a ON a.name = assignments.ability_name
@@ -87,8 +109,9 @@ ON CONFLICT DO NOTHING;
 -- The combat engine uses parent_id as the starting card and cub_id as its evolution.
 INSERT INTO cubs (parent_id, cub_id)
 SELECT fledgling.id, adult.id
-FROM cards fledgling CROSS JOIN cards adult
-WHERE fledgling.name = 'Lantern Owlet' AND adult.name = 'Lantern Owl'
+FROM (VALUES ('Lantern Owlet', 'Lantern Owl'), ('Gutter Otter Pup', 'Gutter Otter')) AS growth(young_name, adult_name)
+JOIN cards fledgling ON fledgling.name = growth.young_name
+JOIN cards adult ON adult.name = growth.adult_name
 ON CONFLICT DO NOTHING;
 
 -- Keep existing collections and offers valid, but stop offering the old test cards.
