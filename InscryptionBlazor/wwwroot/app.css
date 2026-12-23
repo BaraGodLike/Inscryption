@@ -157,8 +157,11 @@ button:disabled { cursor: wait; opacity: .65; }
     --row-label-gap: clamp(3px, 2.5cqw, 16px);
     --slot-gap: clamp(3px, 4.65cqw, 30px);
     --row-gap: clamp(3px, 1.5cqh, 15px);
-    /* Four board rows, a hand that's 1.4 times taller, and room for the scrollbar. */
-    --card-height-by-viewport: calc((100cqh - 4 * var(--row-gap) - 34px) / 5.4);
+    --hand-gap: clamp(8px, 2cqh, 16px);
+    --hand-chrome: 28px;
+    /* Fit four rows, their divider, and the hand with its padding and scrollbar. */
+    --card-height-by-viewport: calc((100cqh - 4 * var(--row-gap) - 1px - var(--hand-gap) - var(--hand-chrome)) / 5.4);
+    --hand-card-height: min(175px, calc(var(--card-height-by-viewport) * 1.4), 27cqw);
     --slot-height: min(125px, var(--card-height-by-viewport), calc((100cqw - var(--row-label-width) - var(--row-label-gap) - 3 * var(--slot-gap)) / 2.88));
     display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; container-type: size;
 }
@@ -203,9 +206,9 @@ button:disabled { cursor: wait; opacity: .65; }
     .combat-hit .board-piece, .combat-fall .board-piece { filter: sepia(.65); }
     .scales img { transition: none; }
 }
-.hand { display: flex; justify-content: safe center; flex: 0 0 auto; gap: clamp(4px, 2cqw, 12px); padding: 8px 8px 5px; width: min(100%, 590px); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid #73543e; border-radius: 8px; background: #171215d9; scrollbar-width: thin; scrollbar-color: #9c7658 #21171b; }
+.hand { display: flex; align-items: flex-start; justify-content: safe center; flex: 0 0 auto; gap: clamp(4px, 2cqw, 12px); margin-block-start: var(--hand-gap); padding: 8px 8px 5px; width: min(100%, 590px); block-size: calc(var(--hand-card-height) + var(--hand-chrome)); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid #73543e; border-radius: 8px; background: #171215d9; scrollbar-width: thin; scrollbar-color: #9c7658 #21171b; }
 .hand:focus-visible { outline: 2px solid #efcf91; outline-offset: -2px; }
-.hand-card { height: min(175px, calc(var(--card-height-by-viewport) * 1.4), 27cqw); aspect-ratio: 126 / 175; flex: 0 0 auto; border: 0; padding: 0; background: transparent; }
+.hand-card { height: var(--hand-card-height); aspect-ratio: 126 / 175; flex: 0 0 auto; border: 0; padding: 0; background: transparent; }
 .hand-card:disabled { opacity: 1; cursor: default; }
 .hand-card.selected { transform: translateY(-4px); outline: 2px solid #efcf91; outline-offset: 1px; border-radius: 4px; }
 .game-card-face { position: relative; isolation: isolate; container-type: inline-size; width: 100%; height: 100%; color: #432b24; overflow: hidden; }
@@ -243,6 +246,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .deck img { width: min(90px, 100%, 14dvh); aspect-ratio: 90 / 125; object-fit: contain; }
 .finish { width: min(160px, 100%); padding: clamp(4px, 1.7dvh, 16px) 0; border-width: 2px; }
 .game-message,.game-status { text-align: center; padding: 8px; color: #c39f63; }
+.game-status { flex: 0 0 auto; block-size: calc(2lh + 12px); line-height: 1.25; padding: 6px 12px; overflow-y: auto; }
 .game-status button { border: 0; background: none; color: #efebe4; text-decoration: underline; }
 .game-status p { margin: 0; }
 @media (max-width: 1000px) {
