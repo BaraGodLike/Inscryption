@@ -21,6 +21,7 @@ internal sealed class CombatRound(
     private readonly List<object> additions = [];
     public int Scales { get; private set; } = scales;
     public CombatPiece[] Snapshot() => board.Values.Select(card => new CombatPiece(Slot(card), Describe(card))).ToArray();
+    public static string RunnerDirection(int abilityState) => (abilityState & RunnerLeft) == 0 ? "right" : "left";
 
     private CombatSlot Slot(CombatCard card) =>
         new(card.PlayerId == attacker.Id ? attacker.UserId : defender.UserId, card.Row, card.Column);
@@ -29,7 +30,8 @@ internal sealed class CombatRound(
     {
         var rules = catalog[card.CardId];
         return new GameCard(card.Id, rules.Name, card.Damage, card.Hp, rules.Cost, rules.CostType,
-            rules.Abilities.ToArray(), rules.ArtPath);
+            rules.Abilities.ToArray(), rules.ArtPath,
+            rules.Abilities.Contains("Runner") ? RunnerDirection(card.AbilityState) : null);
     }
 
     public object[] Move()
@@ -39,7 +41,7 @@ internal sealed class CombatRound(
         if (lastColumn is int target && At(defender.Id, Battle, target) is null)
         {
             var guardian = Row(defender.Id, Battle).FirstOrDefault(card => Has(card, "Guardian"));
-            if (guardian is not null) MoveCard(guardian, Battle, target, changes);
+            if (guardian is not null) MoveCard(guardian, Battle, target, changes, "guard");
         }
         MoveFog(defender.Id, changes);
         return changes.ToArray();
@@ -57,12 +59,12 @@ internal sealed class CombatRound(
         return lastColumn;
     }
 
-    private void MoveCard(CombatCard card, int row, int column, List<object> changes)
+    private void MoveCard(CombatCard card, int row, int column, List<object> changes, string kind = "move")
     {
         var moved = card with { Row = row, Column = column };
         board[card.Id] = moved;
         changes.Add(new { card.Id, Row = row, Column = column });
-        steps.Add(new CombatStep("move", Slot(card), Slot(moved)));
+        steps.Add(new CombatStep(kind, Slot(card), Slot(moved)));
     }
 
     public object[] Attack(bool defenderAttacks)
@@ -165,6 +167,7 @@ internal sealed class CombatRound(
             : card with { AbilityState = card.AbilityState ^ RunnerLeft };
         board[card.Id] = moved;
         if (moved.Column != card.Column) steps.Add(new CombatStep("move", Slot(card), Slot(moved)));
+        else steps.Add(new CombatStep("turn", Slot(card), Card: Describe(moved)));
     }
 
     private object[] AttackChanges(CombatCard[] before, Dictionary<int, int> previousBones)

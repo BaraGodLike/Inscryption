@@ -138,7 +138,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .game-topbar { height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 8px 24px; background: #131014; border-bottom: 2px solid #2b262f; }
 .game-topbar a { display: flex; align-items: center; gap: 5px; color: #efebe4; font-size: 11px; text-decoration: none; }
 .game-topbar a img { width: 16px; height: 13.5px; }
-.back-to-menu { display: inline-flex; align-items: center; padding: 6px 10px; white-space: nowrap; text-decoration: none; }
+.game-navigation-button { display: inline-flex; align-items: center; padding: 6px 10px; white-space: nowrap; text-decoration: none; }
 .game-topbar > button { color: #8d8896; background: #2f2a38; border: 0; border-radius: 4px; padding: 6px 12px; font-size: 11px; }
 .game-header-center { display: flex; align-items: center; gap: 16px; }
 .timer-badge,.stage-badge { padding: 4px 10px; border: 1px solid #2b262f; border-radius: 4px; font-size: 18px; }
@@ -180,6 +180,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .combat-hit .board-piece { animation: combat-hit var(--combat-duration) ease-out; }
 .combat-fall .board-piece { animation: combat-fall var(--combat-duration) ease-in both; }
 .combat-damage { position: absolute; inset: 25% 0 auto; z-index: 2; color: #fff; font-weight: 700; text-shadow: 0 1px 4px #650912, 0 0 8px #000; pointer-events: none; }
+.combat-guardian { color: #ffe2a5; font-size: clamp(8px, 2cqw, 12px); }
 @keyframes combat-slide {
     from { transform: translate(calc(var(--combat-x) * (var(--slot-height) * .72 + var(--slot-gap))),
         calc(var(--combat-y) * (var(--slot-height) + var(--row-gap)) + var(--combat-divider) * (var(--row-gap) + 1px))); }
@@ -247,6 +248,6 @@ button:disabled { cursor: wait; opacity: .65; }
     .game-header-center { gap: 4px; }
     .timer-badge, .stage-badge { padding: 2px 4px; font-size: 14px; }
     .game-topbar > button { padding: 4px; }
-    .game-topbar .back-to-menu { padding: 4px; }
+    .game-topbar .game-navigation-button { padding: 4px; }
     .deck, .scales { font-size: 10px; text-align: center; }
 }

@@ -19,7 +19,8 @@ public sealed class PostgresGameViewRepository(NpgsqlDataSource database) : IGam
                     squirrels AS Squirrels, bones AS Bones, entity_id AS EntityId, card_id AS CardId,
                     row_no AS RowNo, column_no AS ColumnNo, damage AS Damage, hp AS Hp, card_name AS CardName,
                     base_damage AS BaseDamage, base_hp AS BaseHp, cost AS Cost, type_cost::text AS CostType,
-                    ability_name AS AbilityName, pause.IsPaused, pause.PausedRemainingSeconds, art.art_path AS ArtPath
+                    ability_name AS AbilityName, ability_state AS AbilityState, pause.IsPaused,
+                    pause.PausedRemainingSeconds, art.art_path AS ArtPath
                 FROM fn_game_get_state(@gameId) state
                 LEFT JOIN LATERAL (SELECT art_path FROM cards WHERE id = state.card_id) art ON TRUE
                 CROSS JOIN (
@@ -37,8 +38,15 @@ public sealed class PostgresGameViewRepository(NpgsqlDataSource database) : IGam
             var visibleCardIds = visible.Select(r => r.CardId).ToHashSet();
             var abilities = rows.Where(r => r.EntityType == "ability" && visibleCardIds.Contains(r.CardId))
                 .GroupBy(r => r.CardId).ToDictionary(g => g.Key!.Value, g => g.Select(r => r.AbilityName!).ToArray());
-            GameCard Card(StateRow row) => new(row.EntityId!.Value, row.CardName!, row.Damage ?? row.BaseDamage!.Value,
-                row.Hp ?? row.BaseHp!.Value, row.Cost!.Value, row.CostType!, abilities.GetValueOrDefault(row.CardId!.Value) ?? [], row.ArtPath);
+            GameCard Card(StateRow row)
+            {
+                var cardAbilities = abilities.GetValueOrDefault(row.CardId!.Value) ?? [];
+                var direction = row.AbilityState is int state && cardAbilities.Contains("Runner")
+                    ? CombatRound.RunnerDirection(state)
+                    : null;
+                return new GameCard(row.EntityId!.Value, row.CardName!, row.Damage ?? row.BaseDamage!.Value,
+                    row.Hp ?? row.BaseHp!.Value, row.Cost!.Value, row.CostType!, cardAbilities, row.ArtPath, direction);
+            }
             var hand = visible.Where(r => r.EntityType == "hand").Select(Card).ToArray();
             var board = visible.Where(r => r.EntityType == "board")
                 .Select(r => new GameBoardCard(r.UserId == userId, r.RowNo!.Value, r.ColumnNo!.Value, Card(r))).ToArray();
@@ -83,6 +91,7 @@ public sealed class PostgresGameViewRepository(NpgsqlDataSource database) : IGam
         public short? Cost { get; init; }
         public string? CostType { get; init; }
         public string? AbilityName { get; init; }
+        public int? AbilityState { get; init; }
         public string? ArtPath { get; init; }
     }
 }

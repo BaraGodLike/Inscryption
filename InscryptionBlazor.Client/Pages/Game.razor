@@ -9,7 +9,7 @@
 
 <PageTitle>Inscryption — Game</PageTitle>
 <main class="game-screen">
-    <header class="game-topbar"><a class="red-button back-to-menu" href="/"><img src="/images/game/arrow.svg" alt="" /> BACK TO MENU</a>
+    <header class="game-topbar"><a class="red-button game-navigation-button" href="/"><img src="/images/game/arrow.svg" alt="" /> BACK TO MENU</a>
         @if (game is not null)
         { <div class="game-header-center"><span class="timer-badge"><img src="/images/game/clock.svg" alt="" /> @Remaining</span><span class="stage-badge">Stage: @(activeReplay is null ? StageName(game.CurrentStage) : "Battle") @(activeReplay is not null ? "" : game.IsPaused ? "— paused" : game.IsMyTurn ? "— your turn" : "")</span></div> }
         <button @onclick="() => confirmingSurrender = true" disabled="@(game is null || result is not null || gameEnded || busy || activeReplay is not null || replaySyncing)">SURRENDER</button>
@@ -49,6 +49,10 @@
                                     @if (replayStep?.Target == slot && replayStep.Damage > 0)
                                     {
                                         <span @key="replayStepNumber" class="combat-damage">−@replayStep.Damage</span>
+                                    }
+                                    @if (replayStep is { Kind: "guard", Target: var guarded } && guarded == slot)
+                                    {
+                                        <span class="combat-damage combat-guardian">Guardian</span>
                                     }
                                     @if (row.IsMine && card is not null && sacrifices.Contains(card.Card.Id)) { <span class="sacrifice-order">@(sacrifices.IndexOf(card.Card.Id) + 1)</span> }
                                 </button>
@@ -110,8 +114,8 @@
             <h2 id="result-title">@(result.WinnerUserId == game.Me.UserId ? "VICTORY" : "DEFEAT")</h2>
             <p>Rating: @(result.WinnerUserId == game.Me.UserId ? $"+{result.WinnerDelta}" : result.LoserDelta.ToString())</p>
             <div class="result-actions">
-                @if (rewardAvailable) { <a href="/?rewards=true">VIEW REWARDS</a> }
-                <a class="red-button back-to-menu" href="/">BACK TO MENU</a>
+                @if (rewardAvailable) { <a class="red-button game-navigation-button" href="/?rewards=true">VIEW REWARDS</a> }
+                <a class="red-button game-navigation-button" href="/">BACK TO MENU</a>
             </div>
         </section></div>
     }

@@ -89,9 +89,9 @@ public partial class Game
     private void ApplyReplayStep(CombatStepDto step)
     {
         if (step.Scales is int scales) replayScales = scales;
-        if (step.Card is { } evolved) replayBoard[step.Source] = evolved;
+        if (step.Card is { } card) replayBoard[step.Source] = card;
         if (step.Target is not { } target) return;
-        if (step.Kind == "move" && replayBoard.Remove(step.Source, out var moving))
+        if ((step.Kind is "move" or "guard") && replayBoard.Remove(step.Source, out var moving))
             replayBoard[target] = moving;
         else if (step.TargetHp is int hp && replayBoard.TryGetValue(target, out var hit))
             replayBoard[target] = hit with { Hp = hp };
@@ -143,15 +143,20 @@ public partial class Game
     private string? ReplayEffect(CombatSlotDto slot)
     {
         if (replayStep is not { } step) return null;
-        if (step.Kind == "move") return step.Target == slot ? "combat-move" : null;
+        if (step.Kind is "move" or "guard") return step.Target == slot ? "combat-move" : null;
         if (step.Target == slot) return step.TargetHp == 0 ? "combat-fall" : "combat-hit";
         if (step.Source != slot) return null;
-        return step.Kind == "evolve" ? "combat-evolve" : "combat-attack";
+        return step.Kind switch
+        {
+            "evolve" => "combat-evolve",
+            "turn" => null,
+            _ => "combat-attack"
+        };
     }
 
     private string? MovementStyle(CombatSlotDto slot)
     {
-        if (replayStep is not { Kind: "move", Target: { } target } step || target != slot) return null;
+        if (replayStep is not { Kind: "move" or "guard", Target: { } target } step || target != slot) return null;
         int VisualRow(CombatSlotDto cell) => cell.UserId == game?.Me.UserId ? 3 - cell.Row : cell.Row;
         var from = VisualRow(step.Source);
         var to = VisualRow(target);

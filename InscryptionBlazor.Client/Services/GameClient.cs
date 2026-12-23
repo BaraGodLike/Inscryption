@@ -5,7 +5,8 @@ using System.Net.Http.Json;
 namespace InscryptionBlazor.Client.Services;
 
 public sealed record GamePlayerDto(int UserId, string Nickname);
-public sealed record GameCardDto(int Id, string Name, int Damage, int Hp, int Cost, string CostType, string[] Abilities, string? ArtPath);
+public sealed record GameCardDto(int Id, string Name, int Damage, int Hp, int Cost, string CostType, string[] Abilities,
+    string? ArtPath, string? RunnerDirection = null);
 public sealed record GameBoardCardDto(bool IsMine, int Row, int Column, GameCardDto Card);
 public sealed record GameViewDto(int GameId, int CurrentStage, DateTime? EndOfStage, int ScalesPosition,
     GamePlayerDto Me, GamePlayerDto Opponent, bool IsMyTurn, int MyMainDeckCount, int MySquirrelCount, int MyBones,
