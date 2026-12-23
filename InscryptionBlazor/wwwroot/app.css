@@ -142,6 +142,8 @@ button:disabled { cursor: wait; opacity: .65; }
 .game-topbar > button { color: #8d8896; background: #2f2a38; border: 0; border-radius: 4px; padding: 6px 12px; font-size: 11px; }
 .game-header-center { display: flex; align-items: center; gap: 16px; }
 .timer-badge,.stage-badge { padding: 4px 10px; border: 1px solid #2b262f; border-radius: 4px; font-size: 18px; }
+.stage-badge.stage-mine { border-color: #75b88b; box-shadow: 0 0 6px #75b88333; }
+.stage-badge.stage-opponent { border-color: #c57476; box-shadow: 0 0 6px #c5747633; }
 .timer-badge { color: #c39f63; border-color: #c39f63; background: #1a1721; }
 .timer-badge img { width: 14px; height: 14px; }
 .battlefield { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 646px) minmax(0, 1fr); column-gap: clamp(4px, 1.5vw, 18px); padding: clamp(4px, 1.8dvh, 24px) clamp(4px, 2vw, 32px) 0; flex: 1; min-height: 0; }

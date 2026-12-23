@@ -20,6 +20,7 @@ BEGIN;
 \ir migrations/014_creature_catalog.sql
 \ir migrations/015_reward_progression.sql
 \ir migrations/016_card_balance.sql
+\ir migrations/017_extend_reward_progression.sql
 
 COMMIT;
 

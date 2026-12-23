@@ -129,7 +129,7 @@ BEGIN
 END;
 $$;
 
--- These thresholds are provisional. Custom sequences are kept intact.
+-- Install the original milestones before migration 017 extends the default sequence.
 INSERT INTO awards (rating, type)
 SELECT rating, kind::award_type
 FROM (VALUES (25, 'ADD'), (75, 'DELETE'), (125, 'ADD')) AS initial(rating, kind)

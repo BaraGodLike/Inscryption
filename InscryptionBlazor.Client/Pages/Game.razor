@@ -11,7 +11,18 @@
 <main class="game-screen">
     <header class="game-topbar"><a class="red-button game-navigation-button" href="/"><img src="/images/game/arrow.svg" alt="" /> BACK TO MENU</a>
         @if (game is not null)
-        { <div class="game-header-center"><span class="timer-badge"><img src="/images/game/clock.svg" alt="" /> @Remaining</span><span class="stage-badge">Stage: @(activeReplay is null ? StageName(game.CurrentStage) : "Battle") @(activeReplay is not null ? "" : game.IsPaused ? "— paused" : game.IsMyTurn ? "— your turn" : "")</span></div> }
+        {
+            var showingBattle = activeReplay is not null || replaySyncing;
+            var showingTurn = !showingBattle && !game.IsPaused && !gameEnded && result is null
+                && game.CurrentStage is >= 0 and <= 3;
+            var turnClass = showingTurn ? (game.IsMyTurn ? "stage-mine" : "stage-opponent") : null;
+            var turnText = showingTurn ? (game.IsMyTurn ? "— your turn" : "— opponent's turn")
+                : !showingBattle && game.IsPaused ? "— paused" : "";
+            <div class="game-header-center">
+                <span class="timer-badge"><img src="/images/game/clock.svg" alt="" /> @Remaining</span>
+                <span class="stage-badge @turnClass">Stage: @(showingBattle ? "Battle" : StageName(game.CurrentStage)) @turnText</span>
+            </div>
+        }
         <button @onclick="() => confirmingSurrender = true" disabled="@(game is null || result is not null || gameEnded || busy || activeReplay is not null || replaySyncing)">SURRENDER</button>
     </header>
     @if (loading) { <p class="game-message">Loading…</p> }

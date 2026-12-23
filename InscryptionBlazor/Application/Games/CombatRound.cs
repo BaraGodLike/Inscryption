@@ -37,17 +37,12 @@ internal sealed class CombatRound(
     public object[] Move()
     {
         var changes = new List<object>();
-        var lastColumn = MoveFog(attacker.Id, changes);
-        if (lastColumn is int target && At(defender.Id, Battle, target) is null)
-        {
-            var guardian = Row(defender.Id, Battle).FirstOrDefault(card => Has(card, "Guardian"));
-            if (guardian is not null) MoveCard(guardian, Battle, target, changes, "guard");
-        }
-        MoveFog(defender.Id, changes);
+        Advance(attacker.Id, defender.Id, changes);
+        Advance(defender.Id, attacker.Id, changes);
         return changes.ToArray();
     }
 
-    private int? MoveFog(int playerId, List<object> changes)
+    private void Advance(int playerId, int opponentId, List<object> changes)
     {
         int? lastColumn = null;
         foreach (var card in Row(playerId, Fog))
@@ -56,7 +51,10 @@ internal sealed class CombatRound(
             MoveCard(card, Battle, card.Column, changes);
             lastColumn = card.Column;
         }
-        return lastColumn;
+        if (lastColumn is not int target || At(opponentId, Battle, target) is not null) return;
+
+        var guardian = Row(opponentId, Battle).FirstOrDefault(card => Has(card, "Guardian"));
+        if (guardian is not null) MoveCard(guardian, Battle, target, changes, "guard");
     }
 
     private void MoveCard(CombatCard card, int row, int column, List<object> changes, string kind = "move")
@@ -140,11 +138,11 @@ internal sealed class CombatRound(
 
     private int EffectiveDamage(CombatCard card, int opponent)
     {
-        var damage = Has(card, "Ant") ? Row(card.PlayerId, Battle).Count(ally => Has(ally, "Ant")) : card.Damage;
-        foreach (var column in new[] { card.Column - 1, card.Column + 1 })
-            if (At(card.PlayerId, Battle, column) is { } ally && Has(ally, "Leader")) damage++;
-        if (At(opponent, Battle, card.Column) is { } enemy && Has(enemy, "Stinky")) damage--;
-        return Math.Max(0, damage);
+        IReadOnlyCollection<string>? BattleAbilities(int playerId, int column) =>
+            At(playerId, Battle, column) is { } occupant ? catalog[occupant.CardId].Abilities : null;
+
+        return BattleDamage.Calculate(card.Damage, catalog[card.CardId].Abilities, card.Column,
+            column => BattleAbilities(card.PlayerId, column), BattleAbilities(opponent, card.Column));
     }
 
     private void Hurt(CombatCard card, int damage)

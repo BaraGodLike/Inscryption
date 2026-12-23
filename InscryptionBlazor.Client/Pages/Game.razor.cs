@@ -1,4 +1,5 @@
 using InscryptionBlazor.Client.Services;
+using InscryptionBlazor.Model;
 
 namespace InscryptionBlazor.Client.Pages;
 
@@ -133,11 +134,28 @@ public partial class Game
 
     private Task OnConnectionRestored() => InvokeAsync(() => activeReplay is null ? RefreshView() : SkipReplay());
 
+    private GameCardDto? ReadBoardCard(CombatSlotDto slot)
+    {
+        if (activeReplay is not null) return replayBoard.GetValueOrDefault(slot);
+        if (game is null) return null;
+        var isMine = slot.UserId == game.Me.UserId;
+        return game.Board.FirstOrDefault(c => c.IsMine == isMine && c.Row == slot.Row && c.Column == slot.Column)?.Card;
+    }
+
     private GameBoardCardDto? DisplayCard(BoardRow row, CombatSlotDto slot)
     {
-        if (activeReplay is null)
-            return game?.Board.FirstOrDefault(c => c.IsMine == row.IsMine && c.Row == row.Row && c.Column == slot.Column);
-        return replayBoard.TryGetValue(slot, out var card) ? new GameBoardCardDto(row.IsMine, slot.Row, slot.Column, card) : null;
+        if (game is null || ReadBoardCard(slot) is not { } card) return null;
+
+        if (row.Row == 1)
+        {
+            var oppositeUser = row.IsMine ? game.Opponent.UserId : game.Me.UserId;
+            var damage = BattleDamage.Calculate(card.Damage, card.Abilities, slot.Column,
+                column => ReadBoardCard(slot with { Column = column })?.Abilities,
+                ReadBoardCard(slot with { UserId = oppositeUser })?.Abilities);
+            if (damage != card.Damage) card = card with { Damage = damage };
+        }
+
+        return new GameBoardCardDto(row.IsMine, slot.Row, slot.Column, card);
     }
 
     private string? ReplayEffect(CombatSlotDto slot)
