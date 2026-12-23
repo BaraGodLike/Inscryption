@@ -5,6 +5,8 @@ namespace InscryptionBlazor.Client.Pages;
 
 public partial class Game
 {
+    private const int MinimumReplayStepMilliseconds = 95;
+    private const double ReplaySlowdown = 1.5;
     private readonly Dictionary<CombatSlotDto, GameCardDto> replayBoard = new();
     private readonly HashSet<Guid> seenReplays = [];
     private CombatReplayDto? activeReplay;
@@ -52,10 +54,11 @@ public partial class Game
     {
         if (disposed || game is null || result is not null || !seenReplays.Add(replay.Id)) return;
         CancelReplay();
-        var available = replay.NextDeadline is DateTime deadline
-            ? Math.Min(3000, (deadline.ToUniversalTime() - DateTime.UtcNow).TotalMilliseconds - 300)
-            : 3000;
-        if (replay.Steps.Length == 0 || (replay.NextDeadline.HasValue && available < replay.Steps.Length * 95))
+        var steps = replay.Steps.Length;
+        var availablePerStep = replay.NextDeadline is DateTime deadline && steps > 0
+            ? ((deadline.ToUniversalTime() - DateTime.UtcNow).TotalMilliseconds - 300) / steps
+            : double.PositiveInfinity;
+        if (steps == 0 || availablePerStep < MinimumReplayStepMilliseconds)
         {
             if (replay.Result is not null) await ShowReplayResult(replay);
             else await RefreshView();
@@ -67,7 +70,8 @@ public partial class Game
         activeReplay = replay;
         replayVersion++;
         replayScales = replay.Scales;
-        stepMilliseconds = Math.Clamp((int)(available / replay.Steps.Length), 95, 250);
+        var preferredStep = Math.Ceiling(ReplaySlowdown * Math.Clamp(3000d / steps, MinimumReplayStepMilliseconds, 250));
+        stepMilliseconds = (int)Math.Min(preferredStep, availablePerStep);
         foreach (var piece in replay.Board) replayBoard[piece.Slot] = piece.Card;
         ClearSelection();
         confirmingSurrender = false;

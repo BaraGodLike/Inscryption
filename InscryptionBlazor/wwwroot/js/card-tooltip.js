@@ -1,4 +1,8 @@
 (() => {
+    const initialized = Symbol.for('inscryption.cardTooltip');
+    if (document[initialized]) return;
+    document[initialized] = true;
+
     const tip = document.createElement('div');
     const heading = document.createElement('strong');
     const details = document.createElement('span');
@@ -6,7 +10,6 @@
     tip.hidden = true;
     tip.setAttribute('aria-hidden', 'true');
     tip.append(heading, details);
-    document.body.append(tip);
 
     let activeCard;
     const observer = new MutationObserver(records => {
@@ -28,6 +31,8 @@
 
         heading.textContent = activeCard.dataset.cardName;
         details.textContent = activeCard.dataset.cardTooltip;
+        // Enhanced navigation can remove elements that were added outside the rendered page.
+        if (tip.parentNode !== document.body) document.body.append(tip);
         tip.hidden = false;
 
         const anchor = activeCard.getBoundingClientRect();
@@ -43,7 +48,7 @@
     }
 
     function show(card) {
-        if (card === activeCard) return;
+        if (card === activeCard && tip.isConnected) return;
         observer.disconnect();
         activeCard = card;
         observer.observe(card, { attributes: true, attributeFilter: ['data-card-name', 'data-card-tooltip'] });

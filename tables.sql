@@ -22,6 +22,7 @@ BEGIN;
 \ir migrations/016_card_balance.sql
 \ir migrations/017_extend_reward_progression.sql
 \ir migrations/018_limit_concurrent_matches.sql
+\ir migrations/019_adjust_hyena_and_otter_costs.sql
 
 COMMIT;
 

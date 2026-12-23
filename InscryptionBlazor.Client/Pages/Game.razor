@@ -72,7 +72,7 @@
                         @if (row.Label == "ENEMY BATTLE") { <img class="board-divider" src="/images/game/line-long.svg" alt="" /> }
                     }
                 </div>
-                <div class="hand" aria-label="Your hand">
+                <div class="hand" role="region" aria-label="Your hand" tabindex="0">
                     @foreach (var card in game.MyHand)
                     {
                         <button @key="card.Id" class="hand-card @(selectedCardId == card.Id ? "selected" : "")" type="button"
@@ -103,12 +103,10 @@
                 {
                     <span>Choose an empty Fog slot to play @selected.Name@if (selected.CostType == "BLOOD") { <text> (Blood: @SelectedBlood / @selected.Cost)</text> }.</span>
                 }
-                <button @onclick="ClearSelection" disabled="@busy">Cancel</button>
             }
             else if (CanPlay) { <span>Select a card from your hand.</span> }
             @if (CanDraw) { <span>Choose a deck to draw from.</span> }
             @if (activeReplay is not null) { <button @onclick="SkipReplay">Skip animation</button> }
-            else { <button @onclick="Load" disabled="@(busy || replaySyncing)">Refresh</button> }
             @if (error is not null) { <p role="alert">@error</p> }
         </div>
     }
@@ -156,7 +154,7 @@
             Realtime.SessionReplaced += OnSessionReplaced;
             Realtime.Reconnected += OnConnectionRestored;
             try { await Realtime.StartAsync(); await RefreshView(); }
-            catch (Exception) { error = "Live updates are unavailable. Use Refresh."; }
+            catch (Exception) { error = "Live updates are unavailable. Reload the page to try again."; }
         }
         clock = new System.Threading.Timer(_ => _ = InvokeAsync(StateHasChanged), null, 1000, 1000);
     }

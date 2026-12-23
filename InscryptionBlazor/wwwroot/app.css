@@ -203,7 +203,8 @@ button:disabled { cursor: wait; opacity: .65; }
     .combat-hit .board-piece, .combat-fall .board-piece { filter: sepia(.65); }
     .scales img { transition: none; }
 }
-.hand { display: flex; justify-content: safe center; flex: 0 0 auto; gap: clamp(4px, 2cqw, 12px); padding: 8px 4px 4px; width: min(100%, 590px); overflow-x: auto; overscroll-behavior: contain; }
+.hand { display: flex; justify-content: safe center; flex: 0 0 auto; gap: clamp(4px, 2cqw, 12px); padding: 8px 8px 5px; width: min(100%, 590px); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid #73543e; border-radius: 8px; background: #171215d9; scrollbar-width: thin; scrollbar-color: #9c7658 #21171b; }
+.hand:focus-visible { outline: 2px solid #efcf91; outline-offset: -2px; }
 .hand-card { height: min(175px, calc(var(--card-height-by-viewport) * 1.4), 27cqw); aspect-ratio: 126 / 175; flex: 0 0 auto; border: 0; padding: 0; background: transparent; }
 .hand-card:disabled { opacity: 1; cursor: default; }
 .hand-card.selected { transform: translateY(-4px); outline: 2px solid #efcf91; outline-offset: 1px; border-radius: 4px; }

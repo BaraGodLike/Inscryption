@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Only initialise the baseline on a fresh database. The incremental scripts
--- below are deliberately safe to reapply to databases already at 001–018.
+-- below are deliberately safe to reapply to databases already at 001–019.
 SELECT to_regclass('public.users') IS NULL AS fresh_database \gset
 \if :fresh_database
     \ir ../tables.sql
@@ -17,6 +17,7 @@ SELECT to_regclass('public.users') IS NULL AS fresh_database \gset
     \ir ../migrations/016_card_balance.sql
     \ir ../migrations/017_extend_reward_progression.sql
     \ir ../migrations/018_limit_concurrent_matches.sql
+    \ir ../migrations/019_adjust_hyena_and_otter_costs.sql
     COMMIT;
 \endif
 

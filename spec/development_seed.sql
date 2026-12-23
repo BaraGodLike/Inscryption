@@ -44,10 +44,10 @@ INSERT INTO cards (name, damage, hp, cost, type_cost, is_collectible, rarity) VA
     ('Flint Boar',       2, 4, 2, 'BLOOD',   TRUE,  1),
     ('Sepulcher Crow',   2, 1, 4, 'BONES',   TRUE,  2),
     ('Cairn Tortoise',   1, 4, 5, 'BONES',   TRUE,  0),
-    ('Gutter Otter Pup', 0, 2, 3, 'BONES',   TRUE,  1),
+    ('Gutter Otter Pup', 0, 2, 2, 'BONES',   TRUE,  1),
     ('Gutter Otter',     3, 2, 0, 'NOTHING', FALSE, 1),
     ('Hush Heron',       1, 2, 2, 'BONES',   TRUE,  0),
-    ('Gravel Hyena',     3, 1, 3, 'BONES',   TRUE,  1),
+    ('Gravel Hyena',     3, 1, 4, 'BONES',   TRUE,  1),
     ('Widow Moth',       1, 1, 2, 'BONES',   TRUE,  0)
 ON CONFLICT (name) DO NOTHING;
 
