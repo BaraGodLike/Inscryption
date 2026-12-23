@@ -48,7 +48,7 @@ services:
       Database__Password: ${POSTGRES_PASSWORD:-inscryption_dev}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-inscryption-local-development-key-change-before-deploy}
     ports:
-      - "127.0.0.1:${APP_PORT:-5080}:8080"
+      - "0.0.0.0:${APP_PORT:-5080}:8080"
     volumes:
       - data_protection_keys:/root/.aspnet/DataProtection-Keys
     depends_on:

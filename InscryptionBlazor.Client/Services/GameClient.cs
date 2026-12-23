@@ -11,6 +11,12 @@ public sealed record GameViewDto(int GameId, int CurrentStage, DateTime? EndOfSt
     GamePlayerDto Me, GamePlayerDto Opponent, bool IsMyTurn, int MyMainDeckCount, int MySquirrelCount, int MyBones,
     GameCardDto[] MyHand, GameBoardCardDto[] Board, bool IsPaused, int? PausedRemainingSeconds);
 public sealed record SurrenderResultDto(int WinnerUserId, int WinnerDelta, int LoserDelta);
+public sealed record CombatSlotDto(int UserId, int Row, int Column);
+public sealed record CombatPieceDto(CombatSlotDto Slot, GameCardDto Card);
+public sealed record CombatStepDto(string Kind, CombatSlotDto Source, CombatSlotDto? Target, int Damage,
+    int? TargetHp, int? Scales, GameCardDto? Card);
+public sealed record CombatReplayDto(Guid Id, int Scales, CombatPieceDto[] Board, CombatStepDto[] Steps,
+    DateTime? NextDeadline, SurrenderResultDto? Result);
 
 public sealed class GameClient(HttpClient http, AuthClient auth)
 {
@@ -39,10 +45,10 @@ public sealed class GameClient(HttpClient http, AuthClient auth)
     public Task DrawAsync(int gameId, int stage, string deck) =>
         SendCommandAsync($"api/games/{gameId}/draw", new { stage, deck });
 
-    public Task<SurrenderResultDto?> FinishAsync(int gameId, int stage) =>
-        SendCommandAsync($"api/games/{gameId}/finish", new { stage });
+    public Task<CombatReplayDto?> FinishAsync(int gameId, int stage) =>
+        SendCommandAsync($"api/games/{gameId}/finish", new { stage, includeReplay = true });
 
-    private async Task<SurrenderResultDto?> SendCommandAsync<T>(string path, T body)
+    private async Task<CombatReplayDto?> SendCommandAsync<T>(string path, T body)
     {
         using var first = await SendPostAsync(path, body);
         if (first.StatusCode != HttpStatusCode.Unauthorized) return await ReadCommandResult(first);
@@ -51,10 +57,10 @@ public sealed class GameClient(HttpClient http, AuthClient auth)
         using var retry = await SendPostAsync(path, body);
         return await ReadCommandResult(retry);
     }
-    private static async Task<SurrenderResultDto?> ReadCommandResult(HttpResponseMessage response)
+    private static async Task<CombatReplayDto?> ReadCommandResult(HttpResponseMessage response)
     {
         await EnsurePlaySuccess(response);
-        return response.StatusCode == HttpStatusCode.NoContent ? null : await response.Content.ReadFromJsonAsync<SurrenderResultDto>();
+        return response.StatusCode == HttpStatusCode.NoContent ? null : await response.Content.ReadFromJsonAsync<CombatReplayDto>();
     }
     private static async Task EnsurePlaySuccess(HttpResponseMessage response)
     {

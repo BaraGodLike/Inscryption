@@ -36,4 +36,6 @@ Compose поднимает PostgreSQL, выполняет миграции и з
 
 Укажите стандартными средствами конфигурации ASP.NET Core `ConnectionStrings:Inscryption` (строка подключения Npgsql) и `Jwt:SigningKey` (секрет длиной не менее 32 байт UTF-8). Секреты не следует сохранять в репозитории; для локальной разработки подходят user secrets или переменные окружения `ConnectionStrings__Inscryption` и `Jwt__SigningKey`. Затем выполните `dotnet run --project InscryptionBlazor`.
 
+Swagger UI доступен по `/swagger` в Development и Production. OpenAPI JSON доступен по `/swagger/v1/swagger.json`. Для запросов к защищённым операциям войдите через `POST /api/auth/login` и введите полученный `accessToken` в **Authorize**.
+
 Авторизация предоставляет `POST /api/auth/register`, `/api/auth/login`, `/api/auth/refresh` и `/api/auth/logout`. Регистрация и вход принимают JSON с полями `nickname` и `password`. Access token возвращается в JSON, refresh token передаётся в защищённой HttpOnly cookie с `SameSite=Strict`; для работы cookie в браузере нужен HTTPS. Refresh выполняет ротацию, logout отзывает текущую refresh-сессию.

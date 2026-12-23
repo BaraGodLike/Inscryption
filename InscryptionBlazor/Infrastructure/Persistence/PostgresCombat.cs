@@ -11,7 +11,7 @@ internal static class PostgresCombat
 
     // The caller holds the game row lock. Keep calculation and all stage writes
     // in the same transaction so a failure cannot leave half of a round applied.
-    public static async Task<BattleResult?> ResolveAsync(
+    public static async Task<CombatReplay> ResolveAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, int gameId, int stage)
     {
         var game = await connection.QuerySingleAsync<CombatGame>("""
@@ -20,7 +20,8 @@ internal static class PostgresCombat
             """, new { gameId }, transaction);
         var rules = await connection.QueryAsync<CardRuleRow>("""
             SELECT c.id, c.name, c.damage, c.hp::int AS Hp, cub.cub_id AS AdultId,
-                   coalesce(json_agg(a.name) FILTER (WHERE a.id IS NOT NULL), '[]'::json)::text AS Abilities
+                   coalesce(json_agg(a.name ORDER BY a.id) FILTER (WHERE a.id IS NOT NULL), '[]'::json)::text AS Abilities,
+                   c.cost::int AS Cost, c.type_cost::text AS CostType, c.art_path AS ArtPath
             FROM cards c
             LEFT JOIN cubs cub ON cub.parent_id = c.id
             LEFT JOIN card_abilities ca ON ca.card_id = c.id
@@ -28,8 +29,11 @@ internal static class PostgresCombat
             GROUP BY c.id, cub.cub_id
             """, transaction: transaction);
         var catalog = rules.ToDictionary(rule => rule.Id, rule =>
-            new CardRules(rule.Id, rule.Name, rule.Damage, rule.Hp, rule.AdultId, JsonSerializer.Deserialize<string[]>(rule.Abilities)!.ToHashSet()));
+            new CardRules(rule.Id, rule.Name, rule.Damage, rule.Hp, rule.AdultId,
+                JsonSerializer.Deserialize<string[]>(rule.Abilities)!.ToHashSet(), rule.Cost, rule.CostType, rule.ArtPath));
+        var steps = new List<CombatStep>();
         var (round, attacker, defender) = await ReadRound(game.Scales);
+        var initialBoard = round.Snapshot();
 
         if (stage == 4)
         {
@@ -57,13 +61,16 @@ internal static class PostgresCombat
                 FROM sp_game_apply_attack_result(@gameId, @stage, CAST(@changes AS jsonb), @scales)
                 """, new { gameId, stage, changes, scales }, transaction);
             if (outcome.WinnerUserId is int winner)
-                return new BattleResult(winner, outcome.RatingDelta, -Math.Min(25, loserRating));
+                return new CombatReplay(Guid.NewGuid(), game.Scales, initialBoard, steps, null,
+                    new BattleResult(winner, outcome.RatingDelta, -Math.Min(25, loserRating)));
             if (stage == 5)
                 (round, attacker, defender) = await ReadRound(scales);
         }
 
         await connection.ExecuteAsync("SELECT sp_game_resolve_forced_draws(@gameId)", new { gameId }, transaction);
-        return null;
+        var nextDeadline = await connection.ExecuteScalarAsync<DateTime?>(
+            "SELECT end_of_stage FROM games WHERE id = @gameId", new { gameId }, transaction);
+        return new CombatReplay(Guid.NewGuid(), game.Scales, initialBoard, steps, nextDeadline, null);
 
         async Task<(CombatRound Round, CombatPlayer Attacker, CombatPlayer Defender)> ReadRound(int scales)
         {
@@ -78,12 +85,13 @@ internal static class PostgresCombat
                 """, game, transaction);
             var first = players[game.AttackId];
             var second = players[game.DefenseId];
-            return (new CombatRound(catalog, board, first, second, scales), first, second);
+            return (new CombatRound(catalog, board, first, second, scales, steps), first, second);
         }
     }
 
     private sealed record CombatGame(int AttackId, int DefenseId, int Scales);
-    private sealed record CardRuleRow(int Id, string Name, int Damage, int Hp, int? AdultId, string Abilities);
+    private sealed record CardRuleRow(int Id, string Name, int Damage, int Hp, int? AdultId, string Abilities,
+        int Cost, string CostType, string? ArtPath);
     private sealed record RatingRow(int Id, int Rating);
     private sealed record AttackOutcome(int? WinnerUserId, int RatingDelta);
 }

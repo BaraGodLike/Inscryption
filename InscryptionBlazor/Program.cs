@@ -8,8 +8,10 @@ using InscryptionBlazor.Infrastructure.Persistence;
 using InscryptionBlazor.Infrastructure.Realtime;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,6 +51,37 @@ builder.Services.AddHostedService<GameStageWorker>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IInvitationStore, MemoryInvitationStore>();
 builder.Services.AddControllers();
+builder.Services.AddOpenApi(options =>
+{
+    const string bearer = JwtBearerDefaults.AuthenticationScheme;
+    options.ShouldInclude = description => description.RelativePath?.StartsWith("api/", StringComparison.Ordinal) == true;
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Inscryption API";
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[bearer] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT"
+        };
+        return Task.CompletedTask;
+    });
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        if (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any())
+        {
+            operation.Security ??= [];
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(bearer, context.Document)] = []
+            });
+        }
+        return Task.CompletedTask;
+    });
+});
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
     options.Events = new JwtBearerEvents
@@ -90,6 +123,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.UseSwaggerUI(options => options.SwaggerEndpoint("./v1/swagger.json", "Inscryption API v1"));
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -97,6 +131,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapOpenApi("/swagger/{documentName}/swagger.json");
 app.MapControllers();
 app.MapHub<LobbyHub>("/hubs/lobby");
 app.MapRazorComponents<App>()

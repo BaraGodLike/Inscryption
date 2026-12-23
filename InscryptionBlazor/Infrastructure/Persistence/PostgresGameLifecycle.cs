@@ -6,7 +6,7 @@ namespace InscryptionBlazor.Infrastructure.Persistence;
 
 public sealed class PostgresGameLifecycle(NpgsqlDataSource database)
 {
-    internal sealed record Change(int GameId, int Attacker, int Defender, BattleResult? Result);
+    internal sealed record Change(int GameId, int Attacker, int Defender, CombatReplay? Replay);
     private sealed record GameStage(int Stage, int Attacker, int Defender, bool Paused, bool Expired);
 
     public async Task<int[]> FindPendingAsync(int[] online, CancellationToken cancellationToken)
@@ -64,7 +64,7 @@ public sealed class PostgresGameLifecycle(NpgsqlDataSource database)
         if (game is null) return null;
 
         var shouldPause = !isOnline(game.Attacker) && !isOnline(game.Defender);
-        BattleResult? result = null;
+        CombatReplay? result = null;
         if (game.Paused != shouldPause)
         {
             await connection.ExecuteAsync(new CommandDefinition("SELECT sp_game_set_stage_paused(@gameId, @shouldPause)",

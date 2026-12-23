@@ -13,7 +13,7 @@ public sealed class PostgresGameCommandRepository(NpgsqlDataSource database) : I
     public Task DrawAsync(int gameId, int userId, int stage, string deck) =>
         ExecuteAsync("SELECT sp_game_draw_card_timed(@gameId, @userId, @stage, @deck)", new { gameId, userId, stage, deck });
 
-    public async Task<BattleResult?> FinishAsync(int gameId, int userId, int stage)
+    public async Task<CombatReplay?> FinishAsync(int gameId, int userId, int stage)
     {
         try
         {

@@ -26,20 +26,47 @@ INSERT INTO cards (name, damage, hp, cost, type_cost, is_collectible, rarity) VA
     ('Bramble Marten',   1, 2, 1, 'BLOOD',   TRUE,  0),
     ('Soot Kite',        1, 1, 1, 'BLOOD',   TRUE,  0),
     ('Thornback Badger', 1, 3, 1, 'BLOOD',   TRUE,  0),
-    ('Gloam Lynx',       2, 2, 2, 'BLOOD',   TRUE,  1),
-    ('Hollow Elk',       2, 4, 2, 'BLOOD',   TRUE,  2),
+    ('Gloam Lynx',       2, 2, 1, 'BLOOD',   TRUE,  1),
+    ('Hollow Elk',       2, 3, 2, 'BLOOD',   TRUE,  2),
     ('Lantern Owlet',    0, 2, 1, 'BLOOD',   TRUE,  1),
-    ('Dreg Toad',        1, 3, 2, 'BONES',   TRUE,  0),
+    ('Dreg Toad',        1, 3, 3, 'BONES',   TRUE,  0),
     ('Grave Jackal',     1, 2, 2, 'BONES',   TRUE,  1),
     ('Tallow Wasp',      1, 2, 1, 'BLOOD',   TRUE,  1),
     ('Pale Ferret',      1, 1, 3, 'BONES',   TRUE,  2),
-    ('Mire Viper',       0, 2, 2, 'BLOOD',   TRUE,  2),
-    ('Riven Scorpion',   1, 1, 2, 'BLOOD',   TRUE,  1),
+    ('Mire Viper',       0, 2, 1, 'BLOOD',   TRUE,  2),
+    ('Riven Scorpion',   1, 1, 1, 'BLOOD',   TRUE,  1),
     ('Moss Ibex',        1, 3, 1, 'BLOOD',   TRUE,  0),
-    ('Mould Skunk',      0, 3, 1, 'BLOOD',   TRUE,  0),
-    ('Shroud Ant',       0, 2, 1, 'BONES',   TRUE,  0),
-    ('Oath Rabbit',      0, 1, 2, 'BONES',   TRUE,  1)
+    ('Mould Skunk',      1, 3, 1, 'BLOOD',   TRUE,  0),
+    ('Shroud Ant',       0, 2, 2, 'BONES',   TRUE,  0),
+    ('Oath Rabbit',      0, 2, 1, 'BONES',   TRUE,  1)
 ON CONFLICT (name) DO NOTHING;
+
+-- Backfill artwork for both new and existing catalogs while keeping custom art.
+UPDATE cards AS c
+SET art_path = '/images/cards/' || art.slug || '.webp'
+FROM (VALUES
+    ('Ash Pika', 'ash-pika'),
+    ('Squirrel', 'squirrel'),
+    ('Bee', 'bee'),
+    ('Lantern Owl', 'lantern-owl'),
+    ('Bramble Marten', 'bramble-marten'),
+    ('Soot Kite', 'soot-kite'),
+    ('Thornback Badger', 'thornback-badger'),
+    ('Gloam Lynx', 'gloam-lynx'),
+    ('Hollow Elk', 'hollow-elk'),
+    ('Lantern Owlet', 'lantern-owlet'),
+    ('Dreg Toad', 'dreg-toad'),
+    ('Grave Jackal', 'grave-jackal'),
+    ('Tallow Wasp', 'tallow-wasp'),
+    ('Pale Ferret', 'pale-ferret'),
+    ('Mire Viper', 'mire-viper'),
+    ('Riven Scorpion', 'riven-scorpion'),
+    ('Moss Ibex', 'moss-ibex'),
+    ('Mould Skunk', 'mould-skunk'),
+    ('Shroud Ant', 'shroud-ant'),
+    ('Oath Rabbit', 'oath-rabbit')
+) AS art(card_name, slug)
+WHERE c.name = art.card_name AND NULLIF(btrim(c.art_path), '') IS NULL;
 
 INSERT INTO card_abilities (card_id, ability_id)
 SELECT c.id, a.id

@@ -14,7 +14,7 @@ public sealed class GameController(GameViewService games, GameCommandService com
 {
     public sealed record PlayCard(int HandCardId, int Column, int[]? Sacrifices);
     public sealed record DrawCard(int Stage, string Deck);
-    public sealed record FinishPlay(int Stage);
+    public sealed record FinishPlay(int Stage, bool IncludeReplay = false);
     [HttpGet("{gameId:int}")]
     public async Task<IActionResult> Get(int gameId)
     {
@@ -37,7 +37,7 @@ public sealed class GameController(GameViewService games, GameCommandService com
 
     [HttpPost("{gameId:int}/finish")]
     public Task<IActionResult> Finish(int gameId, FinishPlay request) =>
-        ChangeTurnWithResult(gameId, userId => commands.FinishAsync(gameId, userId, request.Stage));
+        ChangeTurnWithResult(gameId, userId => commands.FinishAsync(gameId, userId, request.Stage), request.IncludeReplay);
 
     private Task<IActionResult> ChangeTurn(int gameId, Func<int, Task> command) =>
         ChangeTurnWithResult(gameId, async userId =>
@@ -46,7 +46,7 @@ public sealed class GameController(GameViewService games, GameCommandService com
             return null;
         });
 
-    private async Task<IActionResult> ChangeTurnWithResult(int gameId, Func<int, Task<BattleResult?>> command)
+    private async Task<IActionResult> ChangeTurnWithResult(int gameId, Func<int, Task<CombatReplay?>> command, bool includeReplay = false)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
         try
@@ -55,13 +55,10 @@ public sealed class GameController(GameViewService games, GameCommandService com
             if (view is null) return NotFound();
             var result = await command(userId);
             var participants = hub.Clients.Groups(LobbyHub.UserGroup(view.Me.UserId), LobbyHub.UserGroup(view.Opponent.UserId));
-            try
-            {
-                if (result is null) await participants.SendAsync("GameChanged", gameId);
-                else await participants.SendAsync("GameEnded", gameId, result.WinnerUserId, result.WinnerDelta, result.LoserDelta);
-            }
+            try { await GameNotifications.RoundAsync(participants, gameId, result); }
             catch (Exception ex) { logger.LogWarning(ex, "Could not notify participants of game {GameId}", gameId); }
-            return result is null ? NoContent() : Ok(result);
+            if (includeReplay && result is not null) return Ok(result);
+            return result?.Result is { } winner ? Ok(winner) : NoContent();
         }
         catch (GameAccessDeniedException) { return Forbid(); }
         catch (GameCommandException ex) when (ex.Code == "GAME_NOT_FOUND") { return NotFound(); }

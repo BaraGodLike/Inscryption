@@ -95,9 +95,6 @@ public sealed class GamePresence(PostgresGameLifecycle games, IHubContext<LobbyH
     {
         if (change is null) return;
         var participants = hub.Clients.Groups(LobbyHub.UserGroup(change.Attacker), LobbyHub.UserGroup(change.Defender));
-        if (change.Result is { } result)
-            await participants.SendAsync("GameEnded", change.GameId, result.WinnerUserId, result.WinnerDelta, result.LoserDelta, cancellationToken);
-        else
-            await participants.SendAsync("GameChanged", change.GameId, cancellationToken);
+        await GameNotifications.RoundAsync(participants, change.GameId, change.Replay, cancellationToken);
     }
 }

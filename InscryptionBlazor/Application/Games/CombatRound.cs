@@ -1,13 +1,16 @@
+using InscryptionBlazor.Model;
+
 namespace InscryptionBlazor.Application.Games;
 
 internal sealed record CombatPlayer(int Id, int UserId, int Bones);
 internal sealed record CombatCard(int Id, int PlayerId, int CardId, int? SourceCardInstanceId,
     int Row, int Column, int Damage, int Hp, int AbilityState);
-internal sealed record CardRules(int Id, string Name, int Damage, int Hp, int? AdultId, HashSet<string> Abilities);
+internal sealed record CardRules(int Id, string Name, int Damage, int Hp, int? AdultId, HashSet<string> Abilities,
+    int Cost, string CostType, string? ArtPath);
 
 internal sealed class CombatRound(
     IReadOnlyDictionary<int, CardRules> catalog, IEnumerable<CombatCard> cards,
-    CombatPlayer attacker, CombatPlayer defender, int scales)
+    CombatPlayer attacker, CombatPlayer defender, int scales, List<CombatStep> steps)
 {
     private const int Battle = 1;
     private const int Fog = 0;
@@ -17,6 +20,17 @@ internal sealed class CombatRound(
     private readonly Dictionary<int, int> bones = new() { [attacker.Id] = attacker.Bones, [defender.Id] = defender.Bones };
     private readonly List<object> additions = [];
     public int Scales { get; private set; } = scales;
+    public CombatPiece[] Snapshot() => board.Values.Select(card => new CombatPiece(Slot(card), Describe(card))).ToArray();
+
+    private CombatSlot Slot(CombatCard card) =>
+        new(card.PlayerId == attacker.Id ? attacker.UserId : defender.UserId, card.Row, card.Column);
+
+    private GameCard Describe(CombatCard card)
+    {
+        var rules = catalog[card.CardId];
+        return new GameCard(card.Id, rules.Name, card.Damage, card.Hp, rules.Cost, rules.CostType,
+            rules.Abilities.ToArray(), rules.ArtPath);
+    }
 
     public object[] Move()
     {
@@ -45,8 +59,10 @@ internal sealed class CombatRound(
 
     private void MoveCard(CombatCard card, int row, int column, List<object> changes)
     {
-        board[card.Id] = card with { Row = row, Column = column };
+        var moved = card with { Row = row, Column = column };
+        board[card.Id] = moved;
         changes.Add(new { card.Id, Row = row, Column = column });
+        steps.Add(new CombatStep("move", Slot(card), Slot(moved)));
     }
 
     public object[] Attack(bool defenderAttacks)
@@ -86,6 +102,7 @@ internal sealed class CombatRound(
         var adult = catalog[adultId];
         var evolved = card with { CardId = adultId, Damage = adult.Damage, Hp = adult.Hp, AbilityState = 0 };
         board[card.Id] = evolved;
+        steps.Add(new CombatStep("evolve", Slot(card), Card: Describe(evolved)));
         return evolved;
     }
 
@@ -96,6 +113,7 @@ internal sealed class CombatRound(
         if (target is null || Has(target, "Amphibian") || (Has(card, "Flying") && !Has(target, "Mighty Leap")))
         {
             Scales += sign * damage;
+            steps.Add(new CombatStep("direct", Slot(card), Damage: damage, Scales: Scales));
             return;
         }
 
@@ -106,10 +124,16 @@ internal sealed class CombatRound(
             var bee = catalog.Values.Single(rule => rule.Name == "Bee");
             AddHand(target.PlayerId, bee.Id, null);
         }
-        Hurt(target, lethal ? target.Hp : damage);
-        if (spikes) Hurt(card, 1);
+        Hit("strike", card, target, lethal ? target.Hp : damage);
+        if (spikes) Hit("spikes", target, card, 1);
         if (!lethal && damage > target.Hp && At(opponent, Fog, column) is { } behind)
-            Hurt(behind, damage - target.Hp);
+            Hit("overflow", target, behind, damage - target.Hp);
+    }
+
+    private void Hit(string kind, CombatCard source, CombatCard target, int damage)
+    {
+        steps.Add(new CombatStep(kind, Slot(source), Slot(target), Math.Min(target.Hp, damage), Math.Max(0, target.Hp - damage)));
+        Hurt(target, damage);
     }
 
     private int EffectiveDamage(CombatCard card, int opponent)
@@ -136,9 +160,11 @@ internal sealed class CombatRound(
     private void Run(CombatCard card)
     {
         var column = card.Column + ((card.AbilityState & RunnerLeft) == 0 ? 1 : -1);
-        board[card.Id] = column is >= 0 and < 4 && At(card.PlayerId, Battle, column) is null
+        var moved = column is >= 0 and < 4 && At(card.PlayerId, Battle, column) is null
             ? card with { Column = column }
             : card with { AbilityState = card.AbilityState ^ RunnerLeft };
+        board[card.Id] = moved;
+        if (moved.Column != card.Column) steps.Add(new CombatStep("move", Slot(card), Slot(moved)));
     }
 
     private object[] AttackChanges(CombatCard[] before, Dictionary<int, int> previousBones)

@@ -88,8 +88,8 @@
                         <button class="red-button" @onclick="OpenCollection">COLLECTION</button>
                     </div>
                 </section>
-                <button class="red-button rewards" @onclick="() => showRewards = true">REWARDS</button>
-                <button class="logout-button" @onclick="Logout" disabled="@busy">LOGOUT</button>
+                <button class="red-button dashboard-action" @onclick="() => showRewards = true">REWARDS</button>
+                <button class="red-button dashboard-action" @onclick="Logout" disabled="@busy">LOGOUT</button>
             </aside>
         </div>
         @if (error is not null) { <p class="dashboard-error" role="alert">@error</p> }

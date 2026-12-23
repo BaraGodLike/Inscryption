@@ -1,0 +1,161 @@
+using InscryptionBlazor.Client.Services;
+
+namespace InscryptionBlazor.Client.Pages;
+
+public partial class Game
+{
+    private readonly Dictionary<CombatSlotDto, GameCardDto> replayBoard = new();
+    private readonly HashSet<Guid> seenReplays = [];
+    private CombatReplayDto? activeReplay;
+    private CancellationTokenSource? replayCancellation;
+    private CombatStepDto? replayStep;
+    private bool replaySyncing;
+    private int replayScales, replayVersion, replayStepNumber, stepMilliseconds;
+    private int? finalScales;
+    private string? ReplayTiming => activeReplay is null ? null : $"--combat-duration:{stepMilliseconds}ms";
+    private int PlayerScales
+    {
+        get
+        {
+            if (game is null) return 0;
+            var position = activeReplay is null ? finalScales ?? game.ScalesPosition : replayScales;
+            // The server's positive direction belongs to the lower user ID.
+            if (game.Me.UserId > game.Opponent.UserId) position = -position;
+            return position;
+        }
+    }
+
+    private string ScalesTiltStyle
+    {
+        get
+        {
+            var angle = PlayerScales switch
+            {
+                >= 5 => -23,
+                >= 3 => -15,
+                > 0 => -7,
+                <= -5 => 23,
+                <= -3 => 15,
+                < 0 => 7,
+                _ => 0
+            };
+            return $"--scales-angle:{angle}deg";
+        }
+    }
+
+    private Task OnRoundResolved(int id, CombatReplayDto replay) => id == GameId
+        ? InvokeAsync(() => { _ = PlayReplay(replay); })
+        : Task.CompletedTask;
+
+    private async Task PlayReplay(CombatReplayDto replay)
+    {
+        if (disposed || game is null || result is not null || !seenReplays.Add(replay.Id)) return;
+        CancelReplay();
+        var available = replay.NextDeadline is DateTime deadline
+            ? Math.Min(3000, (deadline.ToUniversalTime() - DateTime.UtcNow).TotalMilliseconds - 300)
+            : 3000;
+        if (replay.Steps.Length == 0 || (replay.NextDeadline.HasValue && available < replay.Steps.Length * 95))
+        {
+            if (replay.Result is not null) await ShowReplayResult(replay);
+            else await RefreshView();
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        replayCancellation = cancellation;
+        activeReplay = replay;
+        replayVersion++;
+        replayScales = replay.Scales;
+        stepMilliseconds = Math.Clamp((int)(available / replay.Steps.Length), 95, 250);
+        foreach (var piece in replay.Board) replayBoard[piece.Slot] = piece.Card;
+        ClearSelection();
+        confirmingSurrender = false;
+        try
+        {
+            foreach (var step in replay.Steps)
+            {
+                replayStep = step;
+                replayStepNumber++;
+                ApplyReplayStep(step);
+                StateHasChanged();
+                await Task.Delay(stepMilliseconds, cancellation.Token);
+                if (step.TargetHp == 0 && step.Target is { } target) replayBoard.Remove(target);
+            }
+            await SkipReplay();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+    }
+
+    private void ApplyReplayStep(CombatStepDto step)
+    {
+        if (step.Scales is int scales) replayScales = scales;
+        if (step.Card is { } evolved) replayBoard[step.Source] = evolved;
+        if (step.Target is not { } target) return;
+        if (step.Kind == "move" && replayBoard.Remove(step.Source, out var moving))
+            replayBoard[target] = moving;
+        else if (step.TargetHp is int hp && replayBoard.TryGetValue(target, out var hit))
+            replayBoard[target] = hit with { Hp = hp };
+    }
+
+    private CombatReplayDto? CancelReplay()
+    {
+        var replay = activeReplay;
+        activeReplay = null;
+        replayStep = null;
+        replayBoard.Clear();
+        replayCancellation?.Cancel();
+        replayCancellation = null;
+        return replay;
+    }
+
+    private async Task SkipReplay()
+    {
+        if (activeReplay is null) return;
+        replaySyncing = true;
+        var replay = CancelReplay();
+        try
+        {
+            if (replay?.Result is not null) await ShowReplayResult(replay);
+            else await RefreshView();
+        }
+        finally
+        {
+            replaySyncing = false;
+            if (!disposed) StateHasChanged();
+        }
+    }
+
+    private Task ShowReplayResult(CombatReplayDto replay)
+    {
+        finalScales = replay.Steps.LastOrDefault(step => step.Scales.HasValue)?.Scales ?? replay.Scales;
+        return ShowResult(replay.Result!);
+    }
+
+    private Task OnConnectionRestored() => InvokeAsync(() => activeReplay is null ? RefreshView() : SkipReplay());
+
+    private GameBoardCardDto? DisplayCard(BoardRow row, CombatSlotDto slot)
+    {
+        if (activeReplay is null)
+            return game?.Board.FirstOrDefault(c => c.IsMine == row.IsMine && c.Row == row.Row && c.Column == slot.Column);
+        return replayBoard.TryGetValue(slot, out var card) ? new GameBoardCardDto(row.IsMine, slot.Row, slot.Column, card) : null;
+    }
+
+    private string? ReplayEffect(CombatSlotDto slot)
+    {
+        if (replayStep is not { } step) return null;
+        if (step.Kind == "move") return step.Target == slot ? "combat-move" : null;
+        if (step.Target == slot) return step.TargetHp == 0 ? "combat-fall" : "combat-hit";
+        if (step.Source != slot) return null;
+        return step.Kind == "evolve" ? "combat-evolve" : "combat-attack";
+    }
+
+    private string? MovementStyle(CombatSlotDto slot)
+    {
+        if (replayStep is not { Kind: "move", Target: { } target } step || target != slot) return null;
+        int VisualRow(CombatSlotDto cell) => cell.UserId == game?.Me.UserId ? 3 - cell.Row : cell.Row;
+        var from = VisualRow(step.Source);
+        var to = VisualRow(target);
+        var divider = (from >= 2 ? 1 : 0) - (to >= 2 ? 1 : 0);
+        return $"--combat-x:{step.Source.Column - target.Column};--combat-y:{from - to};--combat-divider:{divider}";
+    }
+}

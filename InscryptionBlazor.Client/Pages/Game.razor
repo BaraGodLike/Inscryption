@@ -9,17 +9,23 @@
 
 <PageTitle>Inscryption — Game</PageTitle>
 <main class="game-screen">
-    <header class="game-topbar"><a href="/"><img src="/images/game/arrow.svg" alt="" /> MENU</a>
+    <header class="game-topbar"><a class="red-button back-to-menu" href="/"><img src="/images/game/arrow.svg" alt="" /> BACK TO MENU</a>
         @if (game is not null)
-        { <div class="game-header-center"><span class="timer-badge"><img src="/images/game/clock.svg" alt="" /> @Remaining</span><span class="stage-badge">Stage: @StageName(game.CurrentStage) @(game.IsPaused ? "— paused" : game.IsMyTurn ? "— your turn" : "")</span></div> }
-        <button @onclick="() => confirmingSurrender = true" disabled="@(game is null || result is not null || gameEnded || busy)">SURRENDER</button>
+        { <div class="game-header-center"><span class="timer-badge"><img src="/images/game/clock.svg" alt="" /> @Remaining</span><span class="stage-badge">Stage: @(activeReplay is null ? StageName(game.CurrentStage) : "Battle") @(activeReplay is not null ? "" : game.IsPaused ? "— paused" : game.IsMyTurn ? "— your turn" : "")</span></div> }
+        <button @onclick="() => confirmingSurrender = true" disabled="@(game is null || result is not null || gameEnded || busy || activeReplay is not null || replaySyncing)">SURRENDER</button>
     </header>
     @if (loading) { <p class="game-message">Loading…</p> }
     else if (game is null) { <p class="game-message" role="alert">@error</p> }
     else
     {
-        <div class="battlefield">
-            <aside class="game-left"><div class="scales"><img src="/images/game/scales.png" alt="" /><span>Scales: @game.ScalesPosition</span></div><div class="bones"><img src="/images/game/bone.png" alt="" /><span>x @game.MyBones</span></div></aside>
+        <div class="battlefield" style="@ReplayTiming">
+            <aside class="game-left">
+                <div class="scales">
+                    <img style="@ScalesTiltStyle" src="/images/game/scales.webp" alt="" />
+                    <span>Scales: @PlayerScales.ToString("+0;-0;0")</span>
+                </div>
+                <div class="bones"><img src="/images/game/bone.webp" alt="" /><span>x @game.MyBones</span></div>
+            </aside>
             <section class="game-center" aria-label="Battlefield against @game.Opponent.Nickname">
                 <div class="board-rows">
                     @foreach (var row in Rows)
@@ -28,11 +34,22 @@
                             <div class="board-slots">@for (var column = 0; column < 4; column++)
                             {
                                 var slotIndex = column;
-                                var card = game.Board.FirstOrDefault(c => c.IsMine == row.IsMine && c.Row == row.Row && c.Column == slotIndex);
+                                var slot = new CombatSlotDto(row.IsMine ? game.Me.UserId : game.Opponent.UserId, row.Row, slotIndex);
+                                var card = DisplayCard(row, slot);
                                 var canChoose = CanChooseSlot(row, card);
-                                <button type="button" class="board-slot @(row.Row == 0 ? "fog" : "battle") @(canChoose && card is null ? "placement-target" : "") @(card is not null && sacrifices.Contains(card.Card.Id) && row.IsMine ? "chosen" : "")" aria-label="@($"{row.Label}, slot {slotIndex + 1}")" disabled="@(!canChoose)" @onclick="() => ChooseSlot(row, slotIndex, card)">
-                                    <img class="slot-art" src="@(row.Row == 0 ? "/images/game/fog.png" : "/images/game/battle.png")" alt="" />
-                                    @if (card is not null) { <Card CardData="card.Card" /> }
+                                var effect = ReplayEffect(slot);
+                                <button type="button" class="board-slot @(row.Row == 0 ? "fog" : "battle") @effect @(canChoose && card is null ? "placement-target" : "") @(card is not null && sacrifices.Contains(card.Card.Id) && row.IsMine ? "chosen" : "")" aria-label="@($"{row.Label}, slot {slotIndex + 1}")" disabled="@(!canChoose)" @onclick="() => ChooseSlot(row, slotIndex, card)">
+                                    <img class="slot-art" src="@(row.Row == 0 ? "/images/game/fog.webp" : "/images/game/battle.webp")" alt="" />
+                                    @if (card is not null)
+                                    {
+                                        <div @key="(card.Card.Id, effect is null ? 0 : replayStepNumber)" class="board-piece" style="@MovementStyle(slot)">
+                                            <Card CardData="card.Card" />
+                                        </div>
+                                    }
+                                    @if (replayStep?.Target == slot && replayStep.Damage > 0)
+                                    {
+                                        <span @key="replayStepNumber" class="combat-damage">−@replayStep.Damage</span>
+                                    }
                                     @if (row.IsMine && card is not null && sacrifices.Contains(card.Card.Id)) { <span class="sacrifice-order">@(sacrifices.IndexOf(card.Card.Id) + 1)</span> }
                                 </button>
                             }</div>
@@ -52,10 +69,10 @@
             </section>
             <aside class="game-right">
                 <button type="button" class="deck" disabled="@(!CanDraw || game.MyMainDeckCount == 0 || busy)" @onclick='() => Draw("MAIN")'>
-                    <img src="/images/game/predator.png" alt="" /><span>Predator (@game.MyMainDeckCount)</span>
+                    <img src="/images/game/predator.webp" alt="" /><span>Predator (@game.MyMainDeckCount)</span>
                 </button>
                 <button type="button" class="deck" disabled="@(!CanDraw || game.MySquirrelCount == 0 || busy)" @onclick='() => Draw("SQUIRREL")'>
-                    <img src="/images/game/squirrel.png" alt="" /><span>Squirrel (@game.MySquirrelCount)</span>
+                    <img src="/images/game/squirrel.webp" alt="" /><span>Squirrel (@game.MySquirrelCount)</span>
                 </button>
                 <button type="button" class="red-button finish" disabled="@(!CanPlay || busy)" @onclick="Finish">FINISH</button>
             </aside>
@@ -75,7 +92,8 @@
             }
             else if (CanPlay) { <span>Select a card from your hand.</span> }
             @if (CanDraw) { <span>Choose a deck to draw from.</span> }
-            <button @onclick="Load" disabled="@busy">Refresh</button>
+            @if (activeReplay is not null) { <button @onclick="SkipReplay">Skip animation</button> }
+            else { <button @onclick="Load" disabled="@(busy || replaySyncing)">Refresh</button> }
             @if (error is not null) { <p role="alert">@error</p> }
         </div>
     }
@@ -93,7 +111,7 @@
             <p>Rating: @(result.WinnerUserId == game.Me.UserId ? $"+{result.WinnerDelta}" : result.LoserDelta.ToString())</p>
             <div class="result-actions">
                 @if (rewardAvailable) { <a href="/?rewards=true">VIEW REWARDS</a> }
-                <a href="/">RETURN TO MENU</a>
+                <a class="red-button back-to-menu" href="/">BACK TO MENU</a>
             </div>
         </section></div>
     }
@@ -118,16 +136,17 @@
         if (game is not null)
         {
             Realtime.GameChanged += OnGameChanged;
+            Realtime.RoundResolved += OnRoundResolved;
             Realtime.GameEnded += OnGameEnded;
             Realtime.SessionReplaced += OnSessionReplaced;
-            Realtime.Reconnected += RefreshView;
+            Realtime.Reconnected += OnConnectionRestored;
             try { await Realtime.StartAsync(); await RefreshView(); }
             catch (Exception) { error = "Live updates are unavailable. Use Refresh."; }
         }
         clock = new System.Threading.Timer(_ => _ = InvokeAsync(StateHasChanged), null, 1000, 1000);
     }
     private bool gameEnded;
-    private bool CanAct => !gameEnded && result is null && game is { IsMyTurn: true, IsPaused: false } &&
+    private bool CanAct => !gameEnded && result is null && activeReplay is null && !replaySyncing && game is { IsMyTurn: true, IsPaused: false } &&
         (game.EndOfStage is null || game.EndOfStage.Value.ToUniversalTime() > DateTime.UtcNow);
     private bool CanPlay => CanAct && game?.CurrentStage is 2 or 3;
     private bool CanDraw => CanAct && game?.CurrentStage is 0 or 1;
@@ -167,7 +186,7 @@
         ? RunTurnCommand(async () =>
         {
             if (await Games.FinishAsync(GameId, current.CurrentStage) is { } outcome)
-                await ShowResult(outcome);
+                await PlayReplay(outcome);
         })
         : Task.CompletedTask;
 
@@ -202,11 +221,17 @@
     private async Task OnGameChanged(int id) { if (id == GameId) await RefreshView(); }
     private Task OnGameEnded(int id, int winnerId, int winnerDelta, int loserDelta) => id != GameId
         ? Task.CompletedTask
-        : InvokeAsync(() => ShowResult(new SurrenderResultDto(winnerId, winnerDelta, loserDelta)));
+        : InvokeAsync(async () =>
+        {
+            if (activeReplay?.Result is not null) return;
+            CancelReplay();
+            await ShowResult(new SurrenderResultDto(winnerId, winnerDelta, loserDelta));
+        });
 
     private async Task ShowResult(SurrenderResultDto outcome)
     {
         if (disposed || result is not null) return;
+        CancelReplay();
         result = outcome;
         confirmingSurrender = false;
         StateHasChanged();
@@ -238,17 +263,18 @@
         await refreshLock.WaitAsync();
         try
         {
-            if (disposed || result is not null) return;
+            if (disposed || result is not null || activeReplay is not null) return;
+            var version = replayVersion;
             var updated = await Games.GetAsync(GameId);
             await InvokeAsync(() =>
             {
-                if (disposed || result is not null) return;
+                if (disposed || result is not null || version != replayVersion || activeReplay is not null) return;
                 if (updated is null)
                 {
                     gameEnded = true;
                     error = "This game has ended.";
                 }
-                else game = updated;
+                else { game = updated; gameEnded = false; }
                 ClearSelection();
                 StateHasChanged();
             });
@@ -256,7 +282,12 @@
         catch (HttpRequestException) { await InvokeAsync(() => { error = "Could not refresh the game."; StateHasChanged(); }); }
         finally { refreshLock.Release(); }
     }
-    private Task OnSessionReplaced() => InvokeAsync(() => { error = "This session was opened elsewhere. Live updates have stopped in this tab."; StateHasChanged(); });
+    private Task OnSessionReplaced() => InvokeAsync(async () =>
+    {
+        await SkipReplay();
+        error = "This session was opened elsewhere. Live updates have stopped in this tab.";
+        StateHasChanged();
+    });
     private async Task Load()
     {
         loading = true; error = null;
@@ -275,6 +306,7 @@
     {
         get
         {
+            if (activeReplay is not null) return "—";
             if (game?.IsPaused == true)
                 return game.PausedRemainingSeconds is int seconds ? FormatTime(seconds) : "∞";
             return game?.EndOfStage is DateTime end
@@ -287,9 +319,11 @@
     public void Dispose()
     {
         disposed = true; clock?.Dispose();
+        CancelReplay();
         Realtime.GameChanged -= OnGameChanged;
+        Realtime.RoundResolved -= OnRoundResolved;
         Realtime.GameEnded -= OnGameEnded;
         Realtime.SessionReplaced -= OnSessionReplaced;
-        Realtime.Reconnected -= RefreshView;
+        Realtime.Reconnected -= OnConnectionRestored;
     }
 }

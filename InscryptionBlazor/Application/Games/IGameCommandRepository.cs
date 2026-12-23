@@ -4,7 +4,7 @@ public interface IGameCommandRepository
 {
     Task PlayCardAsync(int gameId, int userId, int handCardId, int column, int[] sacrifices);
     Task DrawAsync(int gameId, int userId, int stage, string deck);
-    Task<BattleResult?> FinishAsync(int gameId, int userId, int stage);
+    Task<CombatReplay?> FinishAsync(int gameId, int userId, int stage);
     Task<SurrenderResult> SurrenderAsync(int gameId, int userId);
 }
 

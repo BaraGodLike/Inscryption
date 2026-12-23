@@ -19,6 +19,7 @@ BEGIN;
 \ir migrations/013_game_pause.sql
 \ir migrations/014_creature_catalog.sql
 \ir migrations/015_reward_progression.sql
+\ir migrations/016_card_balance.sql
 
 COMMIT;
 

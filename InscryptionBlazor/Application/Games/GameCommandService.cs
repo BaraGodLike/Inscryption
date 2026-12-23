@@ -15,7 +15,7 @@ public sealed class GameCommandService(IGameCommandRepository repository)
         return repository.DrawAsync(gameId, userId, stage, deck);
     }
 
-    public Task<BattleResult?> FinishAsync(int gameId, int userId, int stage)
+    public Task<CombatReplay?> FinishAsync(int gameId, int userId, int stage)
     {
         if (stage is not (2 or 3)) throw new GameCommandException("INVALID_INPUT");
         return repository.FinishAsync(gameId, userId, stage);
