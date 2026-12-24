@@ -28,23 +28,13 @@ public partial class Game
         }
     }
 
-    private string ScalesTiltStyle
+    private string ScalesImage => PlayerScales switch
     {
-        get
-        {
-            var angle = PlayerScales switch
-            {
-                >= 5 => -23,
-                >= 3 => -15,
-                > 0 => -7,
-                <= -5 => 23,
-                <= -3 => 15,
-                < 0 => 7,
-                _ => 0
-            };
-            return $"--scales-angle:{angle}deg";
-        }
-    }
+        >= 5 or <= -5 => "/images/game/scales-strong.webp",
+        >= 3 or <= -3 => "/images/game/scales-medium.webp",
+        0 => "/images/game/scales.webp",
+        _ => "/images/game/scales-slight.webp"
+    };
 
     private Task OnRoundResolved(int id, CombatReplayDto replay) => id == GameId
         ? InvokeAsync(() => { _ = PlayReplay(replay); })

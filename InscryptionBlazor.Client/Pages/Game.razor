@@ -32,7 +32,7 @@
         <div class="battlefield" style="@ReplayTiming">
             <aside class="game-left">
                 <div class="scales">
-                    <img style="@ScalesTiltStyle" src="/images/game/scales.webp" alt="" />
+                    <img class="@(PlayerScales < 0 ? "scales-mirrored" : null)" src="@ScalesImage" alt="" />
                     <span>Scales: @PlayerScales.ToString("+0;-0;0")</span>
                 </div>
                 <div class="bones"><img src="/images/game/bone.webp" alt="" /><span>x @game.MyBones</span></div>
@@ -109,6 +109,7 @@
             @if (activeReplay is not null) { <button @onclick="SkipReplay">Skip animation</button> }
             @if (error is not null) { <p role="alert">@error</p> }
         </div>
+        <RulesDialog />
     }
     @if (confirmingSurrender && result is null)
     {

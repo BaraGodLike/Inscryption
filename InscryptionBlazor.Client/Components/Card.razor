@@ -41,24 +41,10 @@
         _ => ability
     };
 
-    private string DescribeAbility(string ability) => ability switch
+    private string DescribeAbility(string ability)
     {
-        "Hive" => "Hive. Adds a Bee to your hand when this card takes attack damage in Battle, even if it dies.",
-        "Runner" => $"Runner. {(CardData.RunnerDirection is { } direction ? $"Next direction: {direction}." : "Starts moving right.")} After attacking in Battle, moves one slot. At the edge or if blocked by an ally, stays put and reverses.",
-        "Death Touch" => "Death Touch. Kills any creature it hits, even with zero attack. Excess damage does not carry through.",
-        "Fledgling" => "Fledgling. Survives one full round in Battle, then grows into its adult form before its next attack.",
-        "Bone King" => "Bone King. Gives four bones when this card dies or is sacrificed in Battle.",
-        "Amphibian" => "Amphibian. Attacks aimed at this card in Battle pass straight through to its owner.",
-        "Unkillable" => "Unkillable. Returns to its owner's hand when it dies in Battle, including when sacrificed there.",
-        "Spikes" => "Spikes. Deals one damage back when hit by an attack that deals damage in Battle, even if this card dies.",
-        "Guardian" => "Guardian. When enemies advance from Fog, the leftmost Guardian already in Battle moves opposite the last enemy to advance if that slot is empty.",
-        "Flying" => "Flying. Attacks the opposing player directly unless blocked by Mighty Leap.",
-        "Worthy Sacrifice" => "Worthy Sacrifice. Provides three blood when sacrificed in Battle and one blood in Fog.",
-        "Mighty Leap" => "Mighty Leap. Blocks Flying attacks in this lane.",
-        "Split Strike" => "Split Strike. Attacks the lanes diagonally left, then right. Losing the attacker cancels the second strike.",
-        "Leader" => "Leader. Gives each adjacent ally in Battle one extra attack.",
-        "Stinky" => "Stinky. Reduces the opposing Battle card's attack by one, to a minimum of zero.",
-        "Ant" => "Ant. Base attack equals the number of allied Ant cards in Battle, including this card.",
-        _ => ability
-    };
+        if (!AbilityDescriptions.All.TryGetValue(ability, out var description)) return ability;
+        var direction = ability == "Runner" && CardData.RunnerDirection is { } next ? $"Next direction: {next}. " : "";
+        return $"{ability}. {direction}{description}";
+    }
 }

@@ -1,0 +1,75 @@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<button type="button" class="red-button rules-trigger" aria-haspopup="dialog" @onclick="Open">Rules ?</button>
+<dialog class="collection-modal rules-modal" aria-labelledby="rules-title" @ref="dialog">
+    <header>
+        <h2 id="rules-title">Game rules</h2>
+        <form method="dialog">
+            <button type="submit" aria-label="Close rules" autofocus>×</button>
+        </form>
+    </header>
+    <div class="rules-content" tabindex="0" role="region" aria-label="How to play">
+        <section>
+            <h3>How to win</h3>
+            <p>Win by ending either player's attack phase at <strong>+5 or higher</strong> on your scales. Direct damage shifts the scales in the attacker's favor. A negative score means your opponent is ahead.</p>
+        </section>
+        <section>
+            <h3>The board</h3>
+            <p>Each player has four lanes, with a <strong>Fog</strong> slot and a <strong>Battle</strong> slot in each lane. Play cards into your Fog row. Cards there are visible to both players. Cards attack and use their abilities from Battle.</p>
+        </section>
+        <section>
+            <h3>A round</h3>
+            <ol>
+                <li><strong>Draw.</strong> Each player draws one card from their Predator or Squirrel deck. If only one deck has cards, the game draws from it automatically. If both are empty, Draw is skipped. You begin the match with four cards from your collection, so the first round starts at Play.</li>
+                <li><strong>Play.</strong> Choose a card in your hand, pay its cost and choose a free slot in your Fog row. You can play as many as you can afford. Press <strong>Finish</strong> when you're done. Play ends automatically if your hand becomes empty.</li>
+                <li><strong>Advance.</strong> After both players finish, each Fog card moves forward if its Battle slot in the same lane is empty.</li>
+                <li><strong>Attack.</strong> One player's Battle row attacks from left to right, then the other player's row attacks if the match is still going. The player who attacks first alternates each round.</li>
+            </ol>
+            <p>When a Draw timer expires, the game draws a Squirrel if available, then falls back to the Predator deck. When a Play timer expires, the game finishes the phase. Opening these rules keeps the match timer running.</p>
+        </section>
+        <section>
+            <h3>Blood and bones</h3>
+            <ul>
+                <li><strong>Blood (red cost).</strong> Select your own creatures in Fog or Battle to sacrifice, then choose a free Fog slot. Each sacrifice normally provides one blood. Squirrels are free to play and can be sacrificed.</li>
+                <li><strong>Bones (white cost).</strong> Your creatures normally give you one bone each when they die or are sacrificed. Bones carry over between rounds until you spend them.</li>
+            </ul>
+        </section>
+        <section>
+            <h3>Combat</h3>
+            <p>A normal strike hits the opponent's Battle card in the same lane. If that slot is empty, the attacker deals direct damage even when there is a card in Fog. Excess damage from defeating a Battle card can hit the Fog card behind it and stops there.</p>
+            <p>Attack is shown at the bottom left of each card, with health at the bottom right. Creatures die at zero health. Hover over a card or focus it with the keyboard to read its abilities.</p>
+        </section>
+        <section>
+            <h3>Card abilities</h3>
+            <p>Abilities are active in Battle.</p>
+            <dl class="rules-abilities">
+                @foreach (var (name, description) in AbilityDescriptions.All)
+                {
+                    <div><dt>@name</dt><dd>@description</dd></div>
+                }
+            </dl>
+        </section>
+        <section>
+            <h3>Rating and rewards</h3>
+            <p>A win grants 25 rating plus one point for each point of your final lead above five. The losing player loses up to 25 rating, with a minimum rating of zero. Surrender awards the opponent a win worth 25 points. Rewards unlock as your highest rating increases.</p>
+        </section>
+    </div>
+</dialog>
+
+@code {
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+
+    private async Task Open()
+    {
+        module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/rules-dialog.js");
+        await module.InvokeVoidAsync("open", dialog);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null) await module.DisposeAsync();
+    }
+}

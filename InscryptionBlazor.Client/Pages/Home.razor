@@ -93,6 +93,7 @@
             </aside>
         </div>
         @if (error is not null) { <p class="dashboard-error" role="alert">@error</p> }
+        <RulesDialog />
     }
     @if (showCollection)
     {
